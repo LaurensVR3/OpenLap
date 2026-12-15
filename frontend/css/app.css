@@ -1156,6 +1156,13 @@ input[type="checkbox"] { accent-color: var(--acc); cursor: pointer; }
 .an-dim { color: var(--text2); }
 .an-cd.good { color: var(--ok); }
 .an-cd.bad { color: var(--err); }
+.an-notes { flex: 1; display: flex; flex-direction: column; padding: 8px; gap: 4px; min-height: 80px; }
+.an-notes textarea {
+  flex: 1; resize: none; background: var(--card2); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 8px; font: 12px/1.45 var(--fn);
+}
+.an-notes-saved { font-size: 10px; min-height: 12px; }
 .an-map-box {
   position: relative; height: 42%; min-height: 150px; flex-shrink: 0;
   border-top: 1px solid var(--border); cursor: pointer;

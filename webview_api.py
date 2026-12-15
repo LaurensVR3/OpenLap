@@ -1304,6 +1304,17 @@ class WebviewAPI:
             self._config.session_info[csv_path] = overrides
             self._config.save()
 
+    def set_session_notes(self, csv_path: str, text: str) -> None:
+        """The driver's notes for a session (setup, tyres, conditions);
+        empty removes them."""
+        text = (text or '').strip()
+        with self._config_lock:
+            if text:
+                self._config.session_notes[csv_path] = text[:20000]
+            else:
+                self._config.session_notes.pop(csv_path, None)
+            self._config.save()
+
     def bulk_rename_track(self, csv_paths: list, new_name: str) -> dict:
         """Set the track override to new_name for each path in csv_paths.
 

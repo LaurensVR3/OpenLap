@@ -141,6 +141,7 @@ const API = (() => {
 
     getWeather:        (lat, lon, dt)  => call('get_weather', lat, lon, dt),
     editSessionInfo:      (path, overrides)    => call('edit_session_info', path, overrides),
+    setSessionNotes:      (path, text)         => call('set_session_notes', path, text),
     bulkRenameTrack:      (oldName, newName)   => call('bulk_rename_track', oldName, newName),
     getLapsForRefPicker:  (csvPath)            => call('get_laps_for_ref_picker', csvPath),
     getSessionsAtTrack:   (csvPath)            => call('get_sessions_at_track', csvPath),

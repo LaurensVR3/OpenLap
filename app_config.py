@@ -79,6 +79,8 @@ class AppConfig:
     active_preset:  str = ""
     session_info:   Dict[str, dict] = field(default_factory=dict)
     # key = absolute CSV path, value = {track, vehicle, session_type} manual overrides
+    session_notes:  Dict[str, str] = field(default_factory=dict)
+    # key = CSV path, value = the driver's notes (setup, tyres, conditions) from the Analysis page
     racebox_email:  str = ""
     # Stored for convenience; password is never persisted
     encoder: str   = 'libx264'
@@ -360,6 +362,7 @@ def _from_dict(data: dict) -> AppConfig:
         presets        = presets,
         active_preset  = active_preset,
         session_info   = data.get('session_info',   {}),
+        session_notes  = {k: str(v) for k, v in (data.get('session_notes') or {}).items() if v},
         racebox_email  = data.get('racebox_email',  ''),
         encoder           = data.get('encoder',           'libx264'),
         crf               = int(data.get('crf',           18)),

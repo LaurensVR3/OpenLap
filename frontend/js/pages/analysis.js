@@ -46,6 +46,7 @@
   let _sideTab   = 'laps';
   let _mapMode   = 'auto';     // 'speed' | 'delta' | 'auto' (delta when there is a reference)
   let _port      = 0;
+  let _saveNotes = null;
 
   const REF_MODES = [
     ['none',                'No reference'],
@@ -93,7 +94,7 @@
     _chartKeys = _pref('channels', ['speed']);
     if (!Array.isArray(_chartKeys) || !_chartKeys.length) _chartKeys = ['speed'];
     _refVideoOn = !!_pref('refVideo', false);
-    _sideTab = _pref('sideTab', 'laps') === 'corners' ? 'corners' : 'laps';
+    _sideTab = ['laps', 'corners', 'notes'].includes(_pref('sideTab', 'laps')) ? _pref('sideTab', 'laps') : 'laps';
     _mapMode = _pref('mapMode', 'auto');
     container.innerHTML = `
       <div class="an-page">
@@ -117,9 +118,15 @@
             <div class="an-tabs">
               <button class="an-tab" data-tab="laps">Laps</button>
               <button class="an-tab" data-tab="corners">Corners</button>
+              <button class="an-tab" data-tab="notes">Notes</button>
             </div>
             <div id="an-laps" class="an-laps"></div>
             <div id="an-corners" class="an-laps hidden"></div>
+            <div id="an-notes" class="an-notes hidden">
+              <textarea id="an-notes-text" spellcheck="true"
+                placeholder="Notes for this session: tyre pressures, gearing, setup changes, conditions, what to try next…"></textarea>
+              <div id="an-notes-saved" class="an-dim an-notes-saved"></div>
+            </div>
             <div id="an-map-box" class="an-map-box">
               <canvas id="an-map"></canvas>
               <div class="an-map-dot ref hidden"></div>
@@ -192,6 +199,8 @@
   }
 
   function unmount() {
+    _saveNotes?.();
+    _saveNotes = null;
     _gen++;
     _player?.destroy();
     _player = null;
@@ -339,9 +348,16 @@
     _lapIdx = -1;
     _frame = null;
     _analysis = null;
+    _saveNotes?.();            // the previous session's, before switching
     const csv = s.csv_path;
     const sel = _container?.querySelector('#an-session');
     if (sel) sel.value = csv;
+    const ta = _container?.querySelector('#an-notes-text');
+    if (ta) {
+      ta.dataset.csv = csv;
+      ta.value = _config?.session_notes?.[csv] || '';
+      _container.querySelector('#an-notes-saved').textContent = '';
+    }
     State.set('previewSession', {
       csv_path: csv, lap_idx: s.lap_idx ?? 0, video_paths: s.video_paths || [],
       sync_offset: _config?.offsets?.[csv] ?? s.sync_offset ?? 0,
@@ -694,9 +710,31 @@
       tabs.forEach(b => b.classList.toggle('on', b.dataset.tab === t));
       _container.querySelector('#an-laps').classList.toggle('hidden', t !== 'laps');
       _container.querySelector('#an-corners').classList.toggle('hidden', t !== 'corners');
+      _container.querySelector('#an-notes').classList.toggle('hidden', t !== 'notes');
     };
     tabs.forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
     show(_sideTab);
+    // Notes save themselves a moment after typing stops, and on leaving the box.
+    const ta = _container.querySelector('#an-notes-text');
+    let timer = null;
+    const save = () => {
+      clearTimeout(timer); timer = null;
+      const csv = _session?.csv_path;
+      if (!csv || ta.dataset.csv !== csv) return;
+      const text = ta.value;
+      if ((_config.session_notes?.[csv] || '') === text.trim()) return;
+      API.setSessionNotes(csv, text).then(() => {
+        _config.session_notes = { ...(_config.session_notes || {}), [csv]: text.trim() };
+        const el = _container?.querySelector('#an-notes-saved');
+        if (el) el.textContent = 'Saved';
+      }).catch(() => {});
+    };
+    ta.addEventListener('input', () => {
+      _container.querySelector('#an-notes-saved').textContent = '';
+      clearTimeout(timer); timer = setTimeout(save, 800);
+    });
+    ta.addEventListener('blur', save);
+    _saveNotes = save;
     const mm = _container.querySelector('#an-map-mode');
     mm.value = ['speed', 'delta', 'auto'].includes(_mapMode) ? _mapMode : 'auto';
     mm.addEventListener('change', e => { _mapMode = e.target.value; _setPref('mapMode', _mapMode); _drawMap(); });

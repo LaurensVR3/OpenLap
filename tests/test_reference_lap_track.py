@@ -130,3 +130,18 @@ def test_sessions_at_track_lists_the_current_one_first_with_best_laps(api, tmp_p
                                              sessions[0]['csv_path']]
     assert rows[0]['current'] and not rows[1]['current']
     assert all(r['best'] == pytest.approx(61.0) for r in rows)
+
+
+def test_session_notes_are_kept_and_cleared(tmp_path, monkeypatch):
+    import app_config
+    monkeypatch.setattr(app_config, 'CONFIG_FILE', tmp_path / 'config.json')
+    from webview_api import WebviewAPI
+    api = WebviewAPI.__new__(WebviewAPI)
+    import threading
+    api._config_lock = threading.Lock()
+    api._config = app_config.AppConfig()
+    api.set_session_notes('a.csv', '  rear 0.8 bar, 11/80 gearing \n')
+    assert api._config.session_notes == {'a.csv': 'rear 0.8 bar, 11/80 gearing'}
+    assert app_config.AppConfig.load().session_notes == {'a.csv': 'rear 0.8 bar, 11/80 gearing'}
+    api.set_session_notes('a.csv', '   ')
+    assert api._config.session_notes == {}
