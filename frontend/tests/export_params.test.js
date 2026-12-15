@@ -55,7 +55,7 @@ describe('buildExportParams', () => {
     const defaults = buildExportParams({ items: ITEMS, cfg: {}, layout: {} });
     expect(defaults.encoder).toBe('libx264');
     expect(defaults.crf).toBe(18);
-    expect(defaults.workers).toBe(4);
+    expect(defaults.workers).toBe(0);   // 0 = automatic (export_runner.export_workers)
     expect(defaults.export_path).toBe('');
 
     const custom = buildExportParams({

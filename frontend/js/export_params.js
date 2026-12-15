@@ -22,7 +22,7 @@ function buildExportParams({ items, cfg, layout }) {
     ref_lap_num:      layout.ref_lap_num      || 0,
     encoder:          cfg.encoder             || 'libx264',
     crf:              cfg.crf                 ?? 18,
-    workers:          cfg.workers             ?? 4,
+    workers:          cfg.workers             ?? 0,
     speed_unit:       cfg.speed_unit          || 'auto',
     output_height:    cfg.output_height       || 0,
     output_fps:       cfg.output_fps          || 0,

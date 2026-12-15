@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Run the app
 python main.py
 
-# Python tests (789 passing)
+# Python tests (788 passing)
 python -m pytest tests/ -q
 python -m pytest tests/test_racebox_data.py -q          # single file
 python -m pytest tests/ -k "test_delta" -q              # single test by name

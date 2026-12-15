@@ -83,7 +83,7 @@ class AppConfig:
     # Stored for convenience; password is never persisted
     encoder: str   = 'libx264'
     crf:     int   = 18
-    workers: int   = 4
+    workers: int   = 0       # gauge-drawing processes for export; 0 = automatic (cores - 2)
     speed_unit: str = 'auto'
     output_height: int = 0      # export height in px (width follows); 0 = as recorded
     output_fps:    float = 0.0  # export frame rate; 0 = as recorded
@@ -363,7 +363,7 @@ def _from_dict(data: dict) -> AppConfig:
         racebox_email  = data.get('racebox_email',  ''),
         encoder           = data.get('encoder',           'libx264'),
         crf               = int(data.get('crf',           18)),
-        workers           = int(data.get('workers',       4)),
+        workers           = int(data.get('workers',       0)),
         speed_unit        = data.get('speed_unit',        'auto'),
         output_height     = int(data.get('output_height', 0) or 0),
         output_fps        = float(data.get('output_fps', 0) or 0),

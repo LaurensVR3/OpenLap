@@ -11,6 +11,21 @@ from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
 
+def export_workers(requested) -> int:
+    """Gauge-drawing processes for an export: *requested*, or with 0 (the
+    default) every core but two, which keep the app and FFmpeg's encoder
+    responsive. Drawing is what limits a matplotlib export; four workers
+    left 12 of 16 cores idle."""
+    cores = os.cpu_count() or 4
+    try:
+        n = int(requested or 0)
+    except (TypeError, ValueError):
+        n = 0
+    if n <= 0:
+        n = min(12, cores - 2)
+    return max(1, min(n, cores))
+
+
 def load_any_session(path: str):
     """Load a session from any supported format (see session_loader.load_file)."""
     from session_loader import load_file

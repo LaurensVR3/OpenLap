@@ -163,7 +163,8 @@
       <div class="form-row">
         <label>Workers</label>
         <input type="number" data-config-key="workers" class="input-field input-narrow"
-               value="${cfg.workers ?? 4}" min="1" max="16" step="1">
+               value="${cfg.workers ?? 0}" min="0" max="32" step="1"
+               title="Processes drawing the gauges during an export. 0 = automatic: all cores but two.">
       </div>
       <div class="form-row" style="margin-top:8px">
         <button class="btn btn-secondary" id="enc-check-btn">Detect Encoders</button>

@@ -1822,7 +1822,7 @@ class WebviewAPI:
             list(ex.map(_process, sessions))
 
     def _run_export_bg(self, params: dict) -> None:
-        from export_runner import run_export
+        from export_runner import run_export, export_workers
 
         def log_cb(msg):
             self._push('export_log', message=msg)
@@ -1833,7 +1833,7 @@ class WebviewAPI:
         def done_cb(ok, msg=''):
             self._push('export_done', ok=ok, message=msg)
 
-        _workers = max(1, min(int(params.get('workers', 4)), os.cpu_count() or 4))
+        _workers = export_workers(params.get('workers', 0))
         _crf     = max(0, min(int(params.get('crf', 18)), 51))
         try:
             run_export(
