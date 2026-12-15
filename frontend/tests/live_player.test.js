@@ -180,3 +180,41 @@ describe('OverlayPlayer timeline', () => {
     p.destroy(); q.destroy();
   });
 });
+
+describe('OverlayPlayer Video gauges', () => {
+  let OverlayPlayer, root;
+  beforeEach(() => {
+    loadLiveData();
+    OverlayPlayer = loadPlayer();
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+    HTMLCanvasElement.prototype.getContext = () => null;
+    HTMLMediaElement.prototype.pause = () => {};
+    HTMLMediaElement.prototype.load = () => {};
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+    root = document.createElement('div');
+    document.body.appendChild(root);
+  });
+  afterEach(() => root.remove());
+
+  it("shows a Video gauge's recording in its box, in the clip main time + offset falls in", async () => {
+    const p = new OverlayPlayer(root);
+    const layout = { gauges: [{ type: 'Video', x: 0.6, y: 0.1, w: 0.3, h: 0.25, video_source: 'camera' }] };
+    const layers = [{ gauge_idx: 0, offset: -5, clips: [{ path: 'C:/cam/a.mp4', start: 0, duration: 30 },
+                                                       { path: 'C:/cam/b.mp4', start: 30, duration: 30 }] }];
+    await p.load({ timeline: { clips: [], duration: 0 }, laps: [{ lap_num: 1, elapsed_start: 0, duration: 60 }],
+                   layout, ctx: { port: 1234 }, loadLap: async () => ({ points: PTS, layers }) });
+    await p.gotoLap(0);
+    await new Promise(r => setTimeout(r, 0));
+    p._virtT = 40; p._draw();                     // layer time 35: second clip
+    const el = root.querySelector('video.op-layer');
+    expect(el).not.toBeNull();
+    expect(el.style.left).toBe('60%');
+    expect(el.style.width).toBe('30%');
+    expect(decodeURIComponent(el.dataset.src)).toContain('C:/cam/b.mp4');
+    p._virtT = 2; p._draw();                      // layer time -3: before the recording
+    expect(el.style.visibility).toBe('hidden');
+    p.setOverlay(false);                          // gauges off: no layer either
+    expect(root.querySelector('video.op-layer')).toBeNull();
+    p.destroy();
+  });
+});

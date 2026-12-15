@@ -182,6 +182,7 @@
     container.querySelector('#an-overlay').addEventListener('change', e => {
       _layout = _layoutFor(e.target.value);
       _player?.setLayout(_layout);
+      _player?.reloadLaps();     // Video gauges' recordings depend on the overlay
     });
 
     const prev = State.get('previewSession');
@@ -419,10 +420,26 @@
     const points = pts || [];
     points.forEach(p => { p.delta_time = 0; });
     const lap = { points, lats: points.map(p => p.lat), lons: points.map(p => p.lon),
-                  ref: null, refDesc: '', dist: _distance(points) };
+                  ref: null, refDesc: '', dist: _distance(points), layers: [] };
+    // Video gauges' recordings follow (finding a reference lap can take a while).
+    _loadLayers(csv, k).then(layers => {
+      if (_gen !== myGen || !layers.length) return;
+      lap.layers = layers;
+      if (_player?.lapCache.get(k) === lap) _player._draw();
+    });
     if (k === _lapIdx) setTimeout(() => { _renderChannelChips(); _drawChart(); _drawMap(); }, 0);
     _loadRef(csv, k, lap, myGen);
     return lap;
+  }
+
+  /** The overlay's Video gauges' recordings for lap *k* (second camera,
+   *  or the reference lap: the one chosen on this page). */
+  async function _loadLayers(csv, k) {
+    if (!(_layout?.gauges || []).some(g => g.type === 'Video' && g.visible !== false)) return [];
+    const lay = { ..._layout, ref_mode: _refMode,
+                  ref_lap_csv_path: _manualRef?.csv || '', ref_lap_num: _manualRef?.lapNum || 0 };
+    const layers = await API.getVideoLayers(csv, k, lay).catch(() => []);
+    return Array.isArray(layers) ? layers : [];
   }
 
   async function _loadRef(csv, k, lap, myGen) {

@@ -24,7 +24,10 @@
  *     laps      get_laps result
  *     layout    overlay layout {theme, gauges}
  *     ctx       static LiveData context (speedUnit, sessionMeta, port, ...)
- *     loadLap   lapIdx => Promise<{points, lats, lons, ref}>
+ *     loadLap   lapIdx => Promise<{points, lats, lons, ref, layers}>
+ *               layers: get_video_layers for the lap: the Video gauges'
+ *               second recordings (second camera, reference lap), shown
+ *               in their boxes at main video time + offset
  *   p.seekSession(t) / p.play() / p.pause() / p.setRate(2) / p.destroy()
  */
 class OverlayPlayer {
@@ -54,6 +57,7 @@ class OverlayPlayer {
     this._raf    = null;
     this._vfc    = [null, null];
     this._gaugeEls = [];
+    this._layerEls = new Map();   // Video gauge index -> its <video> over the gauge's box
     this._dead   = false;
     this._blank  = true;            // nothing drawn on the gauge canvas
     if (controls) OverlayPlayer.current = this;   // the one on screen (debugging, tests)
@@ -158,6 +162,7 @@ class OverlayPlayer {
     this.loadLap  = loadLap;
     this.lapCache.clear();
     this.curLap   = -2;
+    this._clearLayers();
     // A new recording: neither video holds any of its clips yet.
     this.videos.forEach(v => { v.pause(); v.removeAttribute('src'); });
     this._clipOf = [-1, -1];
@@ -198,6 +203,7 @@ class OverlayPlayer {
 
   destroy() {
     this._dead = true;
+    this._clearLayers();
     if (this._raf) cancelAnimationFrame(this._raf);
     this.videos.forEach((v, i) => {
       if (this._vfc[i] != null && v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(this._vfc[i]);
@@ -585,6 +591,7 @@ class OverlayPlayer {
     const idx  = lap?.points?.length ? LiveData.indexAt(lap.points, lapT) : 0;
     this._updateTime(T, k, lapT);
     this.onFrame?.({ T, sessT, lapIdx: k, lapT, idx, lap });
+    this._syncLayers(lap, T);
 
     if (!this.overlayOn || !lap || !lap.points?.length) { this._clearGauges(); return; }
     const s = { ...this.ctx, theme: this.layout.theme || 'Dark', gauges: this.layout.gauges,
@@ -606,6 +613,60 @@ class OverlayPlayer {
       try { OverlayPlayer.RENDERERS[e.g.type](c, data, e.w, e.h); }
       catch (err) { console.error('[OverlayPlayer] gauge', e.g.type, err); }
       c.restore();
+    }
+  }
+
+  // ── Video gauges ───────────────────────────────────────────────────────────
+  _clearLayers() {
+    for (const el of this._layerEls.values()) {
+      el.pause();
+      el.removeAttribute('src');
+      el.remove();
+    }
+    this._layerEls.clear();
+  }
+
+  /** Keep each Video gauge's recording in its box at timeline time *T* +
+   *  the layer's offset, in the clip that time falls in (the same numbers
+   *  the export overlays). */
+  _syncLayers(lap, T) {
+    const layers = (this.overlayOn && lap?.layers) || [];
+    const want = new Set(layers.map(l => l.gauge_idx));
+    for (const [k, el] of this._layerEls) {
+      if (!want.has(k)) { el.pause(); el.removeAttribute('src'); el.remove(); this._layerEls.delete(k); }
+    }
+    if (!layers.length) return;
+    const playing = this.isPlaying();
+    for (const layer of layers) {
+      const g = (this.layout.gauges || [])[layer.gauge_idx];
+      if (!g || g.visible === false) continue;
+      let el = this._layerEls.get(layer.gauge_idx);
+      if (!el) {
+        el = document.createElement('video');
+        el.className = 'op-layer';
+        el.muted = true; el.playsInline = true; el.preload = 'auto';
+        this.stage.insertBefore(el, this.gaugeLayer);
+        this._layerEls.set(layer.gauge_idx, el);
+      }
+      Object.assign(el.style, { left: `${g.x * 100}%`, top: `${g.y * 100}%`,
+                                width: `${g.w * 100}%`, height: `${g.h * 100}%` });
+      const t = T + (layer.offset || 0);
+      const clip = (layer.clips || []).find(c => t >= c.start && t < c.start + c.duration);
+      if (!clip) {
+        el.style.visibility = 'hidden';
+        if (!el.paused) el.pause();
+        continue;
+      }
+      el.style.visibility = 'visible';
+      const url = `http://127.0.0.1:${this.ctx.port}/?f=${encodeURIComponent(clip.path)}`;
+      if (el.dataset.src !== url) { el.dataset.src = url; el.src = url; }
+      const local = t - clip.start;
+      if (el.readyState >= 1 && !el.seeking && Math.abs(el.currentTime - local) > (playing ? 0.25 : 0.04)) {
+        el.currentTime = local;
+      }
+      if (el.playbackRate !== this.rate) el.playbackRate = this.rate;
+      if (playing && el.paused) el.play().catch(() => {});
+      if (!playing && !el.paused) el.pause();
     }
   }
 
