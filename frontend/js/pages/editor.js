@@ -312,17 +312,62 @@
 
   function _liveVideo() { return _container?.querySelector('#preview-video') || null; }
 
-  function _findFrameIdx(telT) {
-    const pts = _livePoints;
-    if (!pts || !pts.length) return 0;
-    if (telT <= pts[0].t) return 0;
-    if (telT >= pts[pts.length - 1].t) return pts.length - 1;
-    let lo = 0, hi = pts.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (pts[mid].t < telT) lo = mid + 1; else hi = mid;
+  // The recording's clips laid end to end (get_video_timeline, as the export
+  // reads them) and where the clip in the <video> starts on that timeline,
+  // so a lap in a later DJI/GoPro chapter plays that chapter instead of the
+  // first clip at the wrong time. Times below are timeline times:
+  // main video time across all clips, = session time + sync offset.
+  let _clips       = [];
+  let _clipIdx     = 0;
+  let _clipStart   = 0;
+  let _pendingSeek = null;   // timeline time to show once the clip loading has metadata
+  let _pendingPlay = false;
+
+  function _vidT(vid) { return _clipStart + (vid?.currentTime || 0); }
+
+  function _timelineEnd() {
+    const c = _clips[_clips.length - 1];
+    return c ? c.start + c.duration : (_liveVideo()?.duration || 0);
+  }
+
+  /** Show timeline time *T*, loading the clip it falls in when needed. */
+  function _seekTimeline(T, autoplay = false) {
+    const vid = _liveVideo();
+    if (!vid) return;
+    if (!_clips.length) {
+      if (vid.readyState >= 1 && vid.duration) vid.currentTime = Math.max(0, Math.min(vid.duration, T));
+      else _pendingSeek = T;
+      return;
     }
-    return lo;
+    T = Math.max(0, Math.min(T, _timelineEnd() - 0.001));
+    let ci = 0;
+    while (ci + 1 < _clips.length && _clips[ci + 1].start <= T) ci++;
+    if (ci !== _clipIdx) {
+      _clipIdx = ci;
+      _clipStart = _clips[ci].start;
+      _pendingSeek = T;
+      _pendingPlay = autoplay || !vid.paused;
+      vid.src = `http://127.0.0.1:${_livePort}/?f=${encodeURIComponent(_clips[ci].path)}`;
+      return;
+    }
+    if (vid.readyState >= 1) vid.currentTime = Math.max(0, T - _clipStart);
+    else _pendingSeek = T;
+  }
+
+  /** Timeline time of the start of lap *k* (vid_t = sync_offset + lap.elapsed_start). */
+  function _lapStartT(k) {
+    const lap = _liveLaps?.[k];
+    return lap ? _liveOffset + (lap.elapsed_start || 0) : null;
+  }
+
+  function _syncScrub() {
+    const vid = _liveVideo();
+    const scrub = _container?.querySelector('#live-scrub');
+    const timeEl = _container?.querySelector('#live-time');
+    const end = _timelineEnd();
+    if (scrub && end) scrub.max = Math.round(end * 1000);
+    if (scrub && vid && !vid.seeking) scrub.value = Math.round(_vidT(vid) * 1000);
+    if (timeEl && vid) timeEl.textContent = _fmtVTime(_vidT(vid));
   }
 
   function _rerenderLive() {
@@ -334,23 +379,42 @@
     });
   }
 
+  let _liveVfc = null;   // [video, handle] of the pending requestVideoFrameCallback
+
   function _startLiveRaf() {
     if (_liveRafId) return;
     let lastIdx = -1;
+    // Draw the gauges for timeline time T: sess_elapsed = vid_t - sync_offset
+    // (mirrors video_renderer.py), lap_elapsed = sess_elapsed - lap start.
+    // The index is fractional, so gauges move between samples as in the
+    // export and the Analysis player, not in 25 Hz steps.
+    const drawAt = T => {
+      if (!_livePoints) return;
+      const lapStart = _liveLaps?.[_selLapIdx]?.elapsed_start ?? 0;
+      const newIdx = LiveData.indexAt(_livePoints, T - _liveOffset - lapStart);
+      if (newIdx !== lastIdx) {
+        lastIdx = newIdx;
+        _liveFrameIdx = newIdx;
+        _rerenderLive();
+      }
+    };
+    // Playing: once per presented video frame, at that frame's time (a
+    // 60 Hz loop drew every 30 fps frame twice). Paused or seeking: the
+    // animation-frame loop below.
+    const onFrame = (_now, meta) => {
+      _liveVfc = null;
+      const vid = _liveVideo();
+      if (!_liveRafId || !vid) return;
+      drawAt(_clipStart + meta.mediaTime);
+      _liveVfc = [vid, vid.requestVideoFrameCallback(onFrame)];
+    };
     function tick() {
       const vid = _liveVideo();
-      if (vid && _livePoints) {
-        // sess_elapsed = vid_t - sync_offset  (mirrors video_renderer.py)
-        // lap_elapsed  = sess_elapsed - lap.elapsed_start
-        const lapStart = _liveLaps?.[_selLapIdx]?.elapsed_start ?? 0;
-        const telT     = vid.currentTime - _liveOffset - lapStart;
-        const newIdx   = _findFrameIdx(telT);
+      if (vid) {
+        const perFrame = !!vid.requestVideoFrameCallback;
+        if (perFrame && !_liveVfc) _liveVfc = [vid, vid.requestVideoFrameCallback(onFrame)];
+        if (!perFrame || vid.paused || vid.seeking) drawAt(_vidT(vid));
         _tickLayers(vid);
-        if (newIdx !== lastIdx) {
-          lastIdx = newIdx;
-          _liveFrameIdx = newIdx;
-          _rerenderLive();
-        }
       }
       _liveRafId = requestAnimationFrame(tick);
     }
@@ -359,6 +423,7 @@
 
   function _stopLiveRaf() {
     if (_liveRafId) { cancelAnimationFrame(_liveRafId); _liveRafId = null; }
+    if (_liveVfc) { try { _liveVfc[0].cancelVideoFrameCallback(_liveVfc[1]); } catch (_) {} _liveVfc = null; }
   }
 
   // ── Lap time formatter ─────────────────────────────────────────────────────
@@ -421,35 +486,33 @@
       }
 
       vid.addEventListener('loadedmetadata', () => {
-        if (scrub) scrub.max = Math.round(vid.duration * 1000);
         _applyAspect();
-        // Seek to the currently selected lap's start position.
-        // (vid_t = sync_offset + lap.elapsed_start)
-        if (_liveLaps?.[_selLapIdx] != null) {
-          const lap = _liveLaps[_selLapIdx];
-          const seekTo = _liveOffset + (lap.elapsed_start || 0);
-          vid.currentTime = Math.max(0, Math.min(vid.duration, seekTo));
-          if (scrub) scrub.value = Math.round(vid.currentTime * 1000);
+        if (_pendingSeek != null) {
+          // A clip switch (or a seek asked for before metadata): land there.
+          const T = _pendingSeek, play = _pendingPlay;
+          _pendingSeek = null; _pendingPlay = false;
+          vid.currentTime = Math.max(0, Math.min(vid.duration, T - _clipStart));
+          if (play) vid.play().catch(() => {});
+        } else if (_lapStartT(_selLapIdx) != null) {
+          // First load: the selected lap's start, in whichever clip it is.
+          _seekTimeline(_lapStartT(_selLapIdx));
         }
+        _syncScrub();
+      });
+      // The next chapter follows on when one ends, as in the recording.
+      vid.addEventListener('ended', () => {
+        if (_clipIdx + 1 < _clips.length) _seekTimeline(_clips[_clipIdx + 1].start, true);
       });
 
       // Metadata may already be available if the browser cached it from a previous
       // load — in that case loadedmetadata won't fire again, so apply immediately.
       if (vid.readyState >= 1) {
         _applyAspect();
-        if (scrub && vid.duration) scrub.max = Math.round(vid.duration * 1000);
         // Seek to current lap start (critical on fast remount with cached video)
-        if (_liveLaps?.[_selLapIdx] != null && vid.duration) {
-          const lap    = _liveLaps[_selLapIdx];
-          const seekTo = _liveOffset + (lap.elapsed_start || 0);
-          vid.currentTime = Math.max(0, Math.min(vid.duration, seekTo));
-          if (scrub) scrub.value = Math.round(vid.currentTime * 1000);
-        }
+        if (_lapStartT(_selLapIdx) != null && vid.duration) _seekTimeline(_lapStartT(_selLapIdx));
+        _syncScrub();
       }
-      vid.addEventListener('timeupdate', () => {
-        if (scrub && !vid.seeking) scrub.value = Math.round(vid.currentTime * 1000);
-        if (timeEl) timeEl.textContent = _fmtVTime(vid.currentTime);
-      });
+      vid.addEventListener('timeupdate', () => _syncScrub());
       vid.addEventListener('play',  () => { if (playBtn) playBtn.textContent = '⏸'; });
       vid.addEventListener('pause', () => { if (playBtn) playBtn.textContent = '▶'; });
     }
@@ -461,14 +524,14 @@
     scrub?.addEventListener('input', e => {
       const v = _liveVideo();
       if (v && v.readyState >= 1 && v.duration) {
-        // Video present — seek it; RAF syncs telemetry frame
-        v.currentTime = parseFloat(e.target.value) / 1000;
+        // Video present — seek it (across clips); RAF syncs telemetry frame
+        _seekTimeline(parseFloat(e.target.value) / 1000);
       } else {
         // No video — drive telemetry directly from scrub position
         const maxMs = parseFloat(scrub.max) || 1000;
         const maxT  = _livePoints?.length ? _livePoints[_livePoints.length - 1].t : 1;
         const t     = (parseFloat(e.target.value) / maxMs) * maxT;
-        _liveFrameIdx = _findFrameIdx(t);
+        _liveFrameIdx = LiveData.indexAt(_livePoints || [], t);
         if (timeEl) timeEl.textContent = _fmtVTime(t);
         _rerenderLive();
       }
@@ -591,7 +654,7 @@
     for (const layer of _liveLayers) {
       const el = _layerEls[layer.gauge_idx];
       if (!el || !vid) continue;
-      const t = vid.currentTime + layer.offset;
+      const t = _vidT(vid) + layer.offset;
       const clip = layer.clips.find(c => t >= c.start && t < c.start + c.duration);
       if (!clip) { el.style.opacity = '0'; if (!el.paused) el.pause(); continue; }
       el.style.opacity = '1';
@@ -614,14 +677,7 @@
     _stopLiveRaf();
 
     // Seek video to lap start: vid_t = sync_offset + lap.elapsed_start
-    const vid = _liveVideo();
-    if (vid && vid.readyState >= 1 && vid.duration) {
-      const lap    = _liveLaps[lapIdx];
-      const seekTo = _liveOffset + (lap.elapsed_start || 0);
-      vid.currentTime = Math.max(0, Math.min(vid.duration, seekTo));
-      const scrub = _container?.querySelector('#live-scrub');
-      if (scrub) scrub.value = Math.round(vid.currentTime * 1000);
-    }
+    if (_liveVideo()) { _seekTimeline(_lapStartT(lapIdx)); _syncScrub(); }
 
     // Keep State in sync so Export page sees the right lap
     State.set('previewSession', {
@@ -795,12 +851,16 @@
     // Fetch metadata, lap list, and the dynamic channel list in parallel —
     // no track-map call here so these are never blocked by a slow
     // session-file reload on the Python side.
-    const [meta, laps, channels] = await Promise.all([
+    const [meta, laps, channels, timeline] = await Promise.all([
       API.getSessionMeta(session.csv_path).catch(() => ({})),
       API.getLaps(session.csv_path).catch(() => []),
       API.getAvailableChannels(session.csv_path).catch(() => []),
+      (session.video_paths || []).length
+        ? API.getVideoTimeline(session.video_paths).catch(() => null) : null,
     ]);
     if (_mountGen !== myGen) return;  // navigated away while awaiting
+    // The <video> starts on the first clip (mount); later clips load on demand.
+    _clips = (timeline?.clips || []).filter(c => c.duration > 0);
 
     _liveSessionMeta = meta;
     _liveLaps        = laps;
@@ -817,13 +877,7 @@
     // Seek video to the initial lap's start position if video is already loaded.
     // (vid_t = sync_offset + lap.elapsed_start — same formula as switchLap)
     const vid = _liveVideo();
-    if (vid && laps?.length && vid.readyState >= 1 && vid.duration) {
-      const lap    = laps[_selLapIdx] || laps[0];
-      const seekTo = _liveOffset + (lap.elapsed_start || 0);
-      vid.currentTime = Math.max(0, Math.min(vid.duration, seekTo));
-      const scrub = _container?.querySelector('#live-scrub');
-      if (scrub) scrub.value = Math.round(vid.currentTime * 1000);
-    }
+    if (vid && laps?.length) { _seekTimeline(_lapStartT(_selLapIdx) ?? _liveOffset); _syncScrub(); }
 
     _updateLapSelector();
     await _loadLapData(_selLapIdx, myGen);
@@ -2089,6 +2143,9 @@
     _liveOffset = prevSession?.sync_offset ?? _liveOffset ?? 0;
 
     const vp = prevSession?.video_paths?.[0] ?? null;
+    // The <video> starts on the recording's first clip.
+    _clipIdx = 0; _clipStart = 0; _pendingSeek = null; _pendingPlay = false;
+    if (_liveSession?.csv_path !== prevSession?.csv_path) _clips = [];
     const videoSrc = (vp && _livePort)
       ? `http://127.0.0.1:${_livePort}/?f=${encodeURIComponent(vp)}`
       : '';
