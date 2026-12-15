@@ -31,8 +31,9 @@ class OverlayPlayer {
   static RATES = [0.25, 0.5, 1, 2, 4];
   static maxDpr = 4;   // gauge canvases' pixel density cap
 
-  constructor(root, { onFrame = null, onLap = null } = {}) {
+  constructor(root, { onFrame = null, onLap = null, controls = true } = {}) {
     this.root    = root;
+    this.controls = controls;   // false: no control bar (a player another one drives)
     this.onFrame = onFrame;   // ({T, sessT, lapIdx, lapT, idx, lap}) per drawn frame
     this.onLap   = onLap;     // (lapIdx) when the lap shown changes
     this.clips   = [];
@@ -55,7 +56,8 @@ class OverlayPlayer {
     this._gaugeEls = [];
     this._dead   = false;
     this._blank  = true;            // nothing drawn on the gauge canvas
-    OverlayPlayer.current = this;   // the one on screen (debugging, tests)
+    if (controls) OverlayPlayer.current = this;   // the one on screen (debugging, tests)
+    root.overlayPlayer = this;
     this._build();
   }
 
@@ -69,6 +71,7 @@ class OverlayPlayer {
           <video class="op-video op-standby" preload="auto" playsinline muted></video>
           <canvas class="op-gauges"></canvas>
           <div class="op-msg hidden"></div>
+          <div class="op-label hidden"></div>
         </div>
       </div>
       <div class="op-bar">
@@ -92,6 +95,8 @@ class OverlayPlayer {
         <button class="op-btn op-full" title="Full screen (F)">⛶</button>
       </div>`;
     const q = sel => this.root.querySelector(sel);
+    if (!this.controls) this.root.classList.add('op-nobar');
+    this.labelEl  = q('.op-label');
     this.viewport = q('.op-viewport');
     this.stage    = q('.op-stage');
     this.videos   = [...this.root.querySelectorAll('.op-video')];
@@ -397,6 +402,44 @@ class OverlayPlayer {
     else this.root.requestFullscreen?.().catch(() => {});
   }
 
+  /** Corner caption over the video (e.g. which lap a reference video is). */
+  setLabel(text) {
+    this.labelEl.textContent = text || '';
+    this.labelEl.classList.toggle('hidden', !text);
+  }
+
+  /** Stay at timeline time *T* while another player drives this one (a
+   *  reference lap's video beside the main one). Playing, small drift is
+   *  taken up by nudging the playback rate, so the picture never jumps;
+   *  only a large one (a lap change, a seek) is a seek. Paused, it shows
+   *  the frame at *T*. */
+  follow(T, playing, rate = 1, pace = 1) {
+    if (this._dead) return;
+    T = Math.max(0, Math.min(T, this._end()));
+    if (!this.clips.length) { this._virtT = T; this._draw(); return; }
+    const v = this._vid();
+    const fps = this.clips[this._clipOf[this._active]]?.fps || 30;
+    const err = T - this.currentTime();
+    if (this._clipIndexAt(T) !== this._clipOf[this._active] || Math.abs(err) > (playing ? 0.35 : 0.5 / fps)) {
+      if (this._following) return;          // a seek is under way
+      this._following = true;
+      Promise.resolve(this.seek(T)).finally(() => {
+        this._following = false;
+        const w = this._vid();
+        w.playbackRate = rate;
+        if (playing && w.paused) w.play().catch(() => {});
+      });
+      if (!playing && !v.paused) v.pause();
+      return;
+    }
+    if (!playing) { if (!v.paused) v.pause(); return; }
+    // *pace*: how fast the target itself moves per second of the driving
+    // player (a reference lap runs faster where it gains time); on top of
+    // that, a tenth of a second behind plays 8 % faster until caught up.
+    v.playbackRate = rate * Math.max(0.5, Math.min(1.5, pace)) * (1 + Math.max(-0.25, Math.min(0.25, err * 0.8)));
+    if (v.paused && !v.ended) v.play().catch(() => {});
+  }
+
   // ── Drawing ────────────────────────────────────────────────────────────────
   _startLoop() {
     // The clock-driven loop (no video, or while a video is not presenting
@@ -460,11 +503,26 @@ class OverlayPlayer {
     }).join('');
   }
 
+  /** Put *el* (another player, e.g. the reference lap's video) beside the
+   *  video, inside this player: the two share the viewport, full screen
+   *  included, and the controls stay full width. null removes it. */
+  setAside(el) {
+    if (this._aside && this._aside !== el) this._aside.remove();
+    this._aside = el || null;
+    if (el) { el.classList.add('op-aside'); this.viewport.appendChild(el); }
+    this._layout();
+  }
+
   /** Fit the stage to the viewport at the video's aspect ratio, and size
    *  the gauge canvases' pixels to the screen's density. */
   _layout() {
-    const vw = this.viewport.clientWidth, vh = this.viewport.clientHeight;
-    if (!vw || !vh) return;
+    const fullW = this.viewport.clientWidth, vh = this.viewport.clientHeight;
+    if (!fullW || !vh) return;
+    const GAP = 6;
+    const vw = this._aside ? Math.floor((fullW - GAP) / 2) : fullW;
+    if (this._aside) {
+      Object.assign(this._aside.style, { left: `${vw + GAP}px`, top: '0px', width: `${fullW - vw - GAP}px`, height: `${vh}px` });
+    }
     let w = vw, h = vw / this.aspect;
     if (h > vh) { h = vh; w = vh * this.aspect; }
     Object.assign(this.stage.style, {

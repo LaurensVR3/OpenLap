@@ -113,6 +113,7 @@ const API = (() => {
     scanSessions:      (folder)        => call('scan_sessions', folder),
     scanAllSessions:   (paths)         => call('scan_all_sessions', paths),
     getLaps:           (csvPath)       => call('get_laps', csvPath),
+    getSessionAnalysis: (csvPath)      => call('get_session_analysis', csvPath),
     loadLapHistory:    (csvPath, lapIdx) => call('load_lap_history', csvPath, lapIdx),
 
     getOverlay:        ()              => call('get_overlay'),
@@ -142,6 +143,7 @@ const API = (() => {
     editSessionInfo:      (path, overrides)    => call('edit_session_info', path, overrides),
     bulkRenameTrack:      (oldName, newName)   => call('bulk_rename_track', oldName, newName),
     getLapsForRefPicker:  (csvPath)            => call('get_laps_for_ref_picker', csvPath),
+    getSessionsAtTrack:   (csvPath)            => call('get_sessions_at_track', csvPath),
     getTrackMapCandidates: (csvPath)           => call('get_track_map_candidates', csvPath),
     setTrackMapSelection:  (trackKey, osmId)   => call('set_track_map_selection', trackKey, osmId),
     getTrackMapGeometry:   (csvPath, cLat, cLon) => call('get_track_map_geometry', csvPath, cLat, cLon),

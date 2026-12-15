@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Run the app
 python main.py
 
-# Python tests (773 passing)
+# Python tests (782 passing)
 python -m pytest tests/ -q
 python -m pytest tests/test_racebox_data.py -q          # single file
 python -m pytest tests/ -k "test_delta" -q              # single test by name
@@ -73,6 +73,10 @@ Laps are always cut by `data_model.build_laps`: contiguous runs of the lap colum
 
 `session_scanner.py` groups clips into recordings per camera (folder + format) and only by frame-contiguous chapters or DJI/GoPro recording numbers, matches sessions by start proximity, and maintains `~/.openlap/scan_cache.json`. When a rescan changes a session's first clip, `WebviewAPI._migrate_offsets` keeps its sync offset valid (shift / clear auto / flag user for review).
 
+### Analysis backend
+
+`lap_analysis.py` computes, per session, sector times (at the user's sector lines, else two automatic lines at thirds of the fastest lap's distance), best sectors, theoretical best, and corners (speed minima of the fastest lap) with every lap's minimum speed there (`get_session_analysis`). `best_lap_index.py` keeps every session's fastest lap time in `~/.openlap/best_laps.json`, keyed on what the laps depend on (file stat, secondary file and offset, track lines), so personal/day-best references load only the winning session (`reference_resolver(..., best_of=...)`).
+
 ### Config
 
 `AppConfig` dataclass persisted to `~/.openlap/config.json`. Overlay layout is nested as `OverlayLayout` (with `gauges: List[dict]`). Named presets live in `AppConfig.presets` (name → serialized `OverlayLayout` dict). On load, if `active_preset` is set the overlay is always rebuilt from the preset — unsaved edits to the live layout are discarded on restart.
@@ -99,6 +103,6 @@ Sync offsets are stored in `offsets` (csv_path → float), `offset_sources` (csv
 - `router.js` — SPA page switching
 - `pages/` — per-tab logic (Data, Analysis, Overlay, Export, Settings)
 - `live_data.js` — gauge data from telemetry (shared by the editor preview and the player)
-- `overlay_player.js` — `OverlayPlayer`: plays a session's whole recording (clips end to end from `get_video_timeline`, next clip preloaded in a second `<video>`) with the overlay drawn per presented frame (`requestVideoFrameCallback`) on one canvas; laps follow each other. The Analysis page (`pages/analysis.js`) adds the lap table and a channel-vs-distance trace with the reference lap and delta.
+- `overlay_player.js` — `OverlayPlayer`: plays a session's whole recording (clips end to end from `get_video_timeline`, next clip preloaded in a second `<video>`) with the overlay drawn per presented frame (`requestVideoFrameCallback`) on one canvas; laps follow each other. The Analysis page (`pages/analysis.js`) adds the lap table with sector times and theoretical best, a corner table (minimum speed per corner), a track map coloured by speed or by time gained/lost, stacked channel-vs-distance traces with the reference lap and delta, and the reference lap's own video beside the main one (a second, control-less `OverlayPlayer` in the main one's viewport via `setAside`, kept at the same place on track with `follow`). Reference laps can be any lap of any session at the track (`get_sessions_at_track`).
 - `gauges/` — Canvas gauge renderers; `base.js` has shared utilities (`drawBackground`, `scaleFont`, `fmtValue`, theme definitions)
 

@@ -36,6 +36,16 @@ def racebox_car_session(racebox_car_csv_path):
     return load_csv(racebox_car_csv_path)
 
 
+@pytest.fixture(autouse=True)
+def _private_best_lap_index(tmp_path_factory, monkeypatch):
+    """Keep tests' best-lap index out of ~/.openlap."""
+    import best_lap_index
+    import export_runner
+    monkeypatch.setattr(best_lap_index, "INDEX_FILE",
+                        tmp_path_factory.mktemp("bestlaps") / "best_laps.json")
+    monkeypatch.setattr(export_runner, "_BEST_LAPS", None)
+
+
 @pytest.fixture
 def tmp_config_dir(tmp_path, monkeypatch):
     """Redirect config to a temp dir so tests don't touch ~/.openlap/config.json."""

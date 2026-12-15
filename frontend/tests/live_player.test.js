@@ -129,4 +129,54 @@ describe('OverlayPlayer timeline', () => {
     expect(f.lapT).toBeLessThan(0.05);
     p.destroy();
   });
+
+  /** A player whose active video is a stub at *now* seconds, playing or not. */
+  function following(now, paused = false) {
+    const p = new OverlayPlayer(root, { controls: false });
+    p.clips = [{ start: 0, duration: 100, fps: 30 }];
+    p._clipOf = [0, -1];
+    p.duration = 100;
+    const v = p.videos[0];
+    Object.defineProperty(v, 'currentTime', { value: now, writable: true, configurable: true });
+    Object.defineProperty(v, 'paused', { get: () => paused, configurable: true });
+    v.play = () => { paused = false; return Promise.resolve(); };
+    v.pause = () => { paused = true; };
+    p.seeks = [];
+    p.seek = T => { p.seeks.push(T); return Promise.resolve(); };
+    return p;
+  }
+
+  it('follows a small lead by playing a little faster, at the pace it is told', () => {
+    const p = following(10.0);
+    p.follow(10.1, true, 1, 1);         // 0.1 s behind
+    expect(p.seeks).toEqual([]);
+    expect(p.videos[0].playbackRate).toBeCloseTo(1.08);
+    p.follow(10.0, true, 0.5, 0.9);     // on time, target moving at 0.9x of a 0.5x player
+    expect(p.videos[0].playbackRate).toBeCloseTo(0.45);
+    p.destroy();
+  });
+
+  it('seeks instead when far off, and shows the exact frame when paused', () => {
+    const p = following(10.0);
+    p.follow(12.0, true, 1);
+    expect(p.seeks).toEqual([12.0]);
+    const q = following(10.0, true);
+    q.follow(10.1, false);
+    expect(q.seeks).toEqual([10.1]);
+    q.destroy();
+    p.destroy();
+  });
+
+  it('can hold another player beside its video, and has no controls when driven', () => {
+    const p = new OverlayPlayer(root);
+    const side = document.createElement('div');
+    p.setAside(side);
+    expect(side.parentElement).toBe(p.viewport);
+    expect(side.classList.contains('op-aside')).toBe(true);
+    p.setAside(null);
+    expect(side.isConnected).toBe(false);
+    const q = new OverlayPlayer(document.createElement('div'), { controls: false });
+    expect(q.root.classList.contains('op-nobar')).toBe(true);
+    p.destroy(); q.destroy();
+  });
 });

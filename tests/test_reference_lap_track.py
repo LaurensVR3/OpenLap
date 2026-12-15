@@ -52,3 +52,81 @@ def test_personal_best_reference_is_found_after_a_rescan(api, tmp_path, racebox_
                                       load_session_fn=api._load_session)
     assert lap is not None, desc
     assert lap.duration == pytest.approx(61.0)
+
+
+def test_personal_best_loads_only_the_fastest_session_once_indexed(api, tmp_path, racebox_car_csv_path):
+    from app_config import load_scan_cache
+    from reference_resolver import resolve_reference_lap
+    sessions = _sessions(tmp_path, racebox_car_csv_path, n=3)
+    api.save_sessions_cache(sessions)
+    current = api._load_session(sessions[0]['csv_path'])
+
+    loaded = []
+    def load(p):
+        loaded.append(p)
+        return api._load_session(p)
+
+    best_of = lambda p: api._best_laps.best_of(p, api._session_sig(p), load)
+    lap, desc = resolve_reference_lap('personal_best', current, {}, load_scan_cache(),
+                                      load_session_fn=load, best_of=best_of)
+    assert lap is not None, desc
+    assert lap.duration == pytest.approx(61.0)
+    assert len(loaded) == 4          # indexing reads every session once, then the winner
+
+    loaded.clear()
+    lap, desc = resolve_reference_lap('personal_best', current, {}, load_scan_cache(),
+                                      load_session_fn=load, best_of=best_of)
+    assert lap is not None and len(loaded) == 1   # from the index: the winner only
+
+
+def test_best_lap_index_survives_a_restart_and_notices_changed_files(tmp_path, racebox_car_csv_path):
+    import os
+    from best_lap_index import BestLapIndex
+    p = tmp_path / 's.csv'
+    shutil.copy(racebox_car_csv_path, p)
+    from session_loader import load_file
+
+    calls = []
+    def load(path):
+        calls.append(path)
+        return load_file(path)
+
+    def sig():
+        st = os.stat(p)
+        return f'{st.st_size}:{st.st_mtime_ns}'
+
+    idx = BestLapIndex(tmp_path / 'idx.json')
+    assert idx.best_of(str(p), sig(), load) == pytest.approx(61.0)
+    idx.save()
+    again = BestLapIndex(tmp_path / 'idx.json')
+    assert again.best_of(str(p), sig(), load) == pytest.approx(61.0)
+    assert len(calls) == 1           # second answer came from disk
+
+    os.utime(p, ns=(os.stat(p).st_atime_ns, os.stat(p).st_mtime_ns + 10**9))
+    assert again.best_of(str(p), sig(), load) == pytest.approx(61.0)
+    assert len(calls) == 2           # changed file: read again
+
+
+def test_reference_preview_says_which_lap_and_session_it_is(api, tmp_path, racebox_car_csv_path):
+    sessions = _sessions(tmp_path, racebox_car_csv_path, n=2)
+    api.save_sessions_cache(sessions)
+    laps = api.get_laps(sessions[0]['csv_path'])
+    k = next(l['lap_idx'] for l in laps if not l['is_outlap'] and not l['is_inlap'])
+    r = api.get_reference_preview(sessions[0]['csv_path'], k, 'session_best')
+    assert r['ok']
+    assert r['ref_csv'] == sessions[0]['csv_path']
+    best = next(l for l in laps if l['is_best'])
+    assert r['ref_lap_idx'] == best['lap_idx']
+    assert r['ref_elapsed_start'] == pytest.approx(best['elapsed_start'], abs=1e-3)
+
+
+def test_sessions_at_track_lists_the_current_one_first_with_best_laps(api, tmp_path, racebox_car_csv_path):
+    sessions = _sessions(tmp_path, racebox_car_csv_path, n=3)
+    for i, s in enumerate(sessions):
+        s['csv_start'] = f'2026-0{i + 1}-01T10:00:00'
+    api.save_sessions_cache(sessions)
+    rows = api.get_sessions_at_track(sessions[1]['csv_path'])
+    assert [r['csv_path'] for r in rows] == [sessions[1]['csv_path'], sessions[2]['csv_path'],
+                                             sessions[0]['csv_path']]
+    assert rows[0]['current'] and not rows[1]['current']
+    assert all(r['best'] == pytest.approx(61.0) for r in rows)

@@ -17,6 +17,26 @@ def load_any_session(path: str):
     return load_file(path)
 
 
+def _best_of_raw(path: str):
+    """A file's fastest lap time from the best-lap index, keyed for
+    load_any_session (no secondary file, no user lines): personal and day
+    bests then load only the winning session."""
+    import json
+    from best_lap_index import BestLapIndex
+    from session_loader import _stat_key
+    global _BEST_LAPS
+    if _BEST_LAPS is None:
+        _BEST_LAPS = BestLapIndex()
+    st = _stat_key(path)
+    sig = json.dumps(['raw', st[1:] if st else None], default=str)
+    best = _BEST_LAPS.best_of(path, sig, load_any_session)
+    _BEST_LAPS.save()
+    return best
+
+
+_BEST_LAPS = None
+
+
 def _export_stem(sess, scope_label: str) -> str:
     """Build a human-readable export filename stem: YYYY-MM-DD_HH-MM_Track_Scope.
     Date and time are local, matching what the Info gauge shows."""
@@ -327,7 +347,8 @@ def run_export(
                 static_ref, ref_desc = resolve_reference_lap(
                     ref_mode=ref_mode, sess=sess, session_info=session_info,
                     scan_cache=scan_cache, ref_lap_csv_path=ref_lap_csv_path,
-                    ref_lap_num=ref_lap_num, load_session_fn=load_any_session)
+                    ref_lap_num=ref_lap_num, load_session_fn=load_any_session,
+                    best_of=_best_of_raw)
                 log(f"  Delta vs: {ref_desc}" + ("" if static_ref else " — no reference lap"))
 
             def ref_for(lap_num):

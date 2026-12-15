@@ -78,9 +78,11 @@ Goal (2026-12-15): watching a lap with its telemetry inside OpenLap is good enou
 - [x] **Analysis page**: whole session plays lap after lap across clips, overlay gauges drawn per video frame and interpolated between samples, 0.25–4×, frame step, full screen; lap table; channel-vs-distance trace with reference lap and delta, cursor synced to the video, click to seek. Sessions without video play on a clock. Measured on 2.7K DJI footage at 2.5× display scaling: 1× and 2× with no dropped frames from the overlay; at 4× the decoder drops about half the frames with or without gauges.
 - [ ] Video gauges (second camera, reference lap video) in the player.
 - [ ] The editor preview on `OverlayPlayer` (all clips, sharp at high DPI, interpolated) instead of its own loop.
-- [ ] Personal/day-best reference: first lookup reads every session at the track (~6–17 s); keep a best-lap index in the scan cache instead.
-- [ ] Lap comparison: any two laps (other sessions too) overlaid in the trace, both videos side by side in sync.
-- [ ] More analysis views: several channels stacked, track map coloured by speed/delta, sector and theoretical-best tables, min/max speed per corner, session and setup notes.
+- [x] Personal/day-best reference: a persistent best-lap index (`best_lap_index.py`), so a lookup loads only the winning session; files are read again only when they (or the track lines) change.
+- [x] Lap comparison: any lap of any session at the track as the reference (picker, or ◎ on a lap row); its video plays beside the main one at the same place on track (measured on DJI 2.7K: within ±25 ms at 0.25–1×; above 1× the reference holds still, as two 2.7K decodes at 2× dropped 70 % of the main video's frames).
+- [x] More analysis views: up to four stacked channels, track map coloured by speed or by time gained/lost with the reference's ghost dot, sector times with best sectors and theoretical best, minimum speed per corner against the session's best.
+- [ ] Session and setup notes; tyre/pressure/setup log per session.
+- [ ] Compare two laps' channels as their own traces when the reference lap has channels the export's reference set lacks (only speed, G, lean, rpm, exhaust temp, altitude and gear come with the reference today).
 - [ ] Export from the same renderer (`proto/canvas-export`), so the export looks exactly like the player.
 - [ ] **Gauge drawing is the export bottleneck** — ~235 ms/frame/worker for the "Kart" layout at 2.7K (Zoomed map 156 ms, Multi-Line 130 ms). Quick win: default `workers` to `cpu_count - 2` instead of 4. Bigger win: reuse matplotlib figures between frames, or draw with something lighter.
 - [ ] **Real-footage checks for new features** — Video gauge audio sync is only validated on disguised real audio, not a real second camera; GoPro only on GoPro's walking-pace sample clips, not track footage.

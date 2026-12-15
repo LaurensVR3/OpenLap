@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import http.server
+import json
 import math
 import logging
 import mimetypes
@@ -255,6 +256,8 @@ class WebviewAPI:
         self._video_port_lock  = threading.Lock()
         from session_loader import SessionCache
         self._session_cache    = SessionCache()
+        from best_lap_index import BestLapIndex
+        self._best_laps        = BestLapIndex()
 
     # ── Called by main.py once the window is ready ────────────────────────────
     def set_window(self, window: webview.Window) -> None:
@@ -942,6 +945,27 @@ class WebviewAPI:
             logger.exception('get_laps failed for %s', csv_path)
             return []
 
+    def get_session_analysis(self, csv_path: str) -> dict:
+        """Sector times per lap, best sectors and theoretical best, and each
+        lap's minimum speed per corner (see lap_analysis.session_analysis)."""
+        try:
+            session = self._load_session(csv_path)
+            if not session:
+                return {}
+            cache = self.__dict__.setdefault('_analysis_cache', {})
+            hit = cache.get(os.path.normcase(csv_path))
+            if hit and hit[0] is session:
+                return hit[1]
+            from lap_analysis import session_analysis
+            result = session_analysis(session)
+            if len(cache) > 16:
+                cache.clear()
+            cache[os.path.normcase(csv_path)] = (session, result)
+            return result
+        except Exception:
+            logger.exception('get_session_analysis failed for %s', csv_path)
+            return {}
+
     def load_lap_history(self, csv_path: str, lap_idx: int) -> list:
         """Return telemetry data points for one lap as a list of dicts."""
         try:
@@ -1008,7 +1032,8 @@ class WebviewAPI:
                     ref_mode=ref_mode, sess=session, session_info=dict(self._config.session_info),
                     scan_cache=load_scan_cache(), ref_lap_csv_path=ref_lap_csv_path or '',
                     ref_lap_num=int(ref_lap_num or 0), current_lap_num=lap.lap_num,
-                    load_session_fn=self._load_session)
+                    load_session_fn=self._load_session, best_of=self._best_of)
+                self._best_laps.save()
                 if len(cache) > 64:
                     cache.clear()
                 cache[key] = (time.monotonic(), ref, desc)
@@ -1022,7 +1047,21 @@ class WebviewAPI:
                 for k in vr._REF_KEYS:
                     channels[k].append(rp[k] if rp else 0.0)
             lats, lons = vr.reference_map_track(ref)
+            # Which lap it is, so the Analysis page can play its video too
+            # (reference time at a sample = lap time - delta).
+            ref_csv = getattr(ref, 'session_csv', '') or csv_path
+            ref_idx = None
+            try:
+                rs = session if ref_csv == csv_path else self._load_session(ref_csv)
+                ref_idx = next((i for i, l in enumerate(rs.laps) if l is ref), None)
+                if ref_idx is None:
+                    ref_idx = next((i for i, l in enumerate(rs.laps)
+                                    if l.lap_num == ref.lap_num and abs(l.duration - ref.duration) < 1e-3), None)
+            except Exception:
+                logger.debug('Reference lap index lookup failed', exc_info=True)
             return {'ok': True, 'desc': desc, 'delta': delta, 'ref': channels,
+                    'ref_csv': ref_csv, 'ref_lap_idx': ref_idx, 'ref_lap_num': ref.lap_num,
+                    'ref_elapsed_start': round(ref.elapsed_start, 3),
                     'sectors': [{**s, 'boundary_elapsed': (s['boundary_elapsed']
                                  if math.isfinite(s['boundary_elapsed']) else None)}
                                 for s in dt_state['sectors']],
@@ -1099,7 +1138,8 @@ class WebviewAPI:
                     ref_mode=layout['ref_mode'], sess=s, session_info=dict(self._config.session_info),
                     scan_cache=scan_cache, ref_lap_csv_path=layout.get('ref_lap_csv_path', ''),
                     ref_lap_num=int(layout.get('ref_lap_num') or 0),
-                    current_lap_num=lap.lap_num if lap else None, load_session_fn=self._load_session)
+                    current_lap_num=lap.lap_num if lap else None, load_session_fn=self._load_session,
+                    best_of=self._best_of)
             layers = layers_for(csv_path, lap, layout, self._config.offsets.get(csv_path, 0.0),
                                 self._config.second_camera, self._config.offsets, scan_cache, ref)
             for layer in layers:
@@ -1284,6 +1324,39 @@ class WebviewAPI:
             if updated:
                 self._config.save()
         return {'updated': updated}
+
+    def get_sessions_at_track(self, csv_path: str) -> list:
+        """Every scanned session at *csv_path*'s track (itself first), for
+        choosing a lap to compare with: [{csv_path, csv_start, track, best,
+        has_video, current}], newest first after the current session. Best
+        lap times come from the best-lap index, so only sessions that changed
+        since they were last indexed are read."""
+        from reference_resolver import _effective_track
+        try:
+            info = self._config.session_info
+            meta = self.get_session_meta(csv_path) or {}
+            track = _effective_track(csv_path, info, meta.get('track') or '')
+            out = []
+            for e in load_scan_cache().get('sessions', []):
+                p = e.get('csv_path') or ''
+                if not p or not os.path.exists(p):
+                    continue
+                cur = os.path.normcase(os.path.abspath(p)) == os.path.normcase(os.path.abspath(csv_path))
+                t = _effective_track(p, info, e.get('track') or '')
+                if not t and not cur:
+                    t = _effective_track(p, info, (self.get_session_meta(p) or {}).get('track') or '')
+                if not cur and (not track or t.lower() != track.lower()):
+                    continue
+                out.append({'csv_path': p, 'csv_start': e.get('csv_start'), 'track': t,
+                            'best': self._best_of(p), 'has_video': bool(e.get('video_paths')),
+                            'current': cur})
+            self._best_laps.save()
+            out.sort(key=lambda r: r['csv_start'] or '', reverse=True)
+            out.sort(key=lambda r: not r['current'])
+            return out
+        except Exception:
+            logger.exception('get_sessions_at_track failed for %s', csv_path)
+            return []
 
     def get_laps_for_ref_picker(self, csv_path: str) -> list:
         """Return timed laps from all sessions sharing the same track as csv_path.
@@ -2332,6 +2405,22 @@ class WebviewAPI:
         apply any secondary-source merge — use _load_session() for that."""
         from session_loader import load_file
         return load_file(csv_path)
+
+    def _session_sig(self, csv_path: str) -> str:
+        """Everything a session's laps depend on, for the best-lap index:
+        the file, an attached secondary file and its offset, and the user's
+        start/finish and sector lines (the SessionCache key, as a string)."""
+        from session_loader import _stat_key
+        sec = self._config.secondary_source.get(csv_path)
+        st = _stat_key(csv_path)
+        return json.dumps([st[1:] if st else None, _stat_key(sec) if sec else None,
+                           float(self._config.secondary_offsets.get(csv_path, 0.0) or 0.0),
+                           self._config.track_lines or []], sort_keys=True, default=str)
+
+    def _best_of(self, csv_path: str):
+        """A session's fastest lap time, from the best-lap index (loading
+        the session only when it changed since it was last indexed)."""
+        return self._best_laps.best_of(csv_path, self._session_sig(csv_path), self._load_session)
 
     def _load_session(self, csv_path: str):
         """Load a telemetry file, transparently merging in a secondary source

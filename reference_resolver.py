@@ -25,8 +25,14 @@ def resolve_reference_lap(
     ref_lap_num:      int                = 0,
     current_lap_num:  Optional[int]      = None,
     load_session_fn:  Optional[Callable] = None,
+    best_of:          Optional[Callable] = None,
 ) -> Tuple:
-    """Return (Lap | None, description_str)."""
+    """Return (Lap | None, description_str).
+
+    *best_of(csv_path)*, when given, returns a session's fastest lap time
+    without loading it (best_lap_index): personal and day bests then load
+    only the winning session instead of every session at the track.
+    """
 
     if ref_mode == 'session_best':
         lap = sess.fastest_lap
@@ -45,7 +51,8 @@ def resolve_reference_lap(
         return (lap, f'best so far ({lap.duration:.3f}s)') if lap else (None, 'no prior laps')
 
     if ref_mode in ('personal_best', 'day_best'):
-        return _resolve_cross_session(ref_mode, sess, session_info, scan_cache, load_session_fn)
+        return _resolve_cross_session(ref_mode, sess, session_info, scan_cache, load_session_fn,
+                                      best_of)
 
     if ref_mode == 'manual':
         return _resolve_manual(ref_lap_csv_path, ref_lap_num, load_session_fn)
@@ -53,7 +60,8 @@ def resolve_reference_lap(
     return None, 'none'
 
 
-def _resolve_cross_session(ref_mode, sess, session_info, scan_cache, load_session_fn):
+def _resolve_cross_session(ref_mode, sess, session_info, scan_cache, load_session_fn,
+                           best_of=None):
     entries       = scan_cache.get('sessions', [])
     current_track = _effective_track(sess.csv_path or '', session_info, sess.track or '')
 
@@ -64,9 +72,9 @@ def _resolve_cross_session(ref_mode, sess, session_info, scan_cache, load_sessio
     if ref_mode == 'day_best' and sess.start_time:
         current_date = sess.start_time.strftime('%Y-%m-%d')
 
-    best_lap = None
-    best_dur = float('inf')
-    checked  = 0
+    best_lap   = None
+    best_dur   = float('inf')
+    candidates = []
 
     logger.debug('reference_resolver: looking for %s at track "%s" in %d cache entries',
                  ref_mode, current_track, len(entries))
@@ -94,16 +102,39 @@ def _resolve_cross_session(ref_mode, sess, session_info, scan_cache, load_sessio
 
         if load_session_fn is None:
             continue
-        try:
-            checked += 1
-            other = load_session_fn(csv_path)
-            lap   = other.fastest_lap
-            if lap and lap.duration < best_dur:
-                best_dur = lap.duration
-                best_lap = lap
-                lap.session_csv = csv_path
-        except Exception as e:
-            logger.debug('reference_resolver: could not load %s: %s', csv_path, e)
+        candidates.append(csv_path)
+
+    checked = len(candidates)
+    if best_of is not None:
+        # Rank by the remembered best lap times; load only the fastest
+        # session (or the next, should it no longer have that lap).
+        ranked = []
+        for p in candidates:
+            b = best_of(p)
+            if b is not None:
+                ranked.append((b, p))
+        ranked.sort()
+        for _, p in ranked:
+            try:
+                lap = load_session_fn(p).fastest_lap
+            except Exception as e:
+                logger.debug('reference_resolver: could not load %s: %s', p, e)
+                continue
+            if lap:
+                best_lap, best_dur = lap, lap.duration
+                lap.session_csv = p
+                break
+    else:
+        for p in candidates:
+            try:
+                other = load_session_fn(p)
+                lap   = other.fastest_lap
+                if lap and lap.duration < best_dur:
+                    best_dur = lap.duration
+                    best_lap = lap
+                    lap.session_csv = p
+            except Exception as e:
+                logger.debug('reference_resolver: could not load %s: %s', p, e)
 
     label = 'personal best' if ref_mode == 'personal_best' else 'day best'
     logger.debug('reference_resolver: %s — %d sessions scanned, best %.3fs',

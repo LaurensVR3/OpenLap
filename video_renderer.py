@@ -494,17 +494,28 @@ def delta_and_reference_at(dt_state: dict, lap_num: int, lap_elapsed: float):
 
 def reference_map_track(reference_lap) -> Tuple[list, list]:
     """The reference lap's GPS track for the maps' ghost dot: ~600 points,
-    smoothed over 9 samples against GPS jitter."""
+    smoothed over 9 samples against GPS jitter. Samples without a fix are
+    filled in from their neighbours, and the ends are smoothed against the
+    track itself: zero-padding pulled the first and last few points of the
+    lap towards (0, 0), which threw the ghost dot off the map there."""
     if not reference_lap or not reference_lap.points:
         return [], []
     step = max(1, len(reference_lap.points) // 600)
-    lats = [p.lat for p in reference_lap.points[::step]]
-    lons = [p.lon for p in reference_lap.points[::step]]
+    pts = reference_lap.points[::step]
+    lats = np.array([p.lat for p in pts], dtype=float)
+    lons = np.array([p.lon for p in pts], dtype=float)
+    ok = (lats != 0) & (lons != 0) & np.isfinite(lats) & np.isfinite(lons)
+    if ok.sum() < 2:
+        return [], []
+    if not ok.all():
+        idx = np.arange(len(lats))
+        lats = np.interp(idx, idx[ok], lats[ok])
+        lons = np.interp(idx, idx[ok], lons[ok])
     if len(lats) > 9:
         w = np.ones(9) / 9
-        lats = np.convolve(lats, w, mode='same').tolist()
-        lons = np.convolve(lons, w, mode='same').tolist()
-    return lats, lons
+        lats = np.convolve(np.pad(lats, 4, mode='edge'), w, mode='valid')
+        lons = np.convolve(np.pad(lons, 4, mode='edge'), w, mode='valid')
+    return lats.tolist(), lons.tolist()
 
 
 def _build_session_meta(session, info_overrides: dict = None) -> dict:
