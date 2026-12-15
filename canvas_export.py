@@ -1,0 +1,364 @@
+"""
+canvas_export.py — Draw export overlays with the editor's Canvas renderers.
+==========================================================================
+PROTOTYPE (branch proto/canvas-export). The export normally draws every
+gauge a second time, with the matplotlib style plugins in styles/, in a pool
+of worker processes, at 130–215 ms per frame per process at 2.7K. The
+Canvas renderers the editor preview already uses (frontend/js/gauges/) draw
+the same gauges in 1–3 ms. Here they draw the export as well, in a webview
+page:
+
+    Python (this module)                     webview (canvas_export.js + workers)
+    ─────────────────────                    ────────────────────────────────────
+    frame_gauges(): what each gauge   ──►    GET /next: a batch of frames
+    shows, computed once, as before          each frame drawn by one of several
+                                             Web Workers, in parallel
+    rebuild the atlas, pipe it to     ◄──    POST /frame: the changed gauges'
+    FFmpeg in order                          pixels, run-length encoded
+
+What is sent:
+  * Each gauge's data is sent in full once per export ("static"), then per
+    frame only the keys that differ from that (history, value, position...).
+    The track outlines a map draws are sent once, not with every frame.
+  * A gauge whose data is the same as in the previous frame is not sent,
+    drawn or returned at all: its pixels stay in Python's atlas.
+  * Pixels come back as runs of identical pixels. A webview hands binary
+    data to a local server at only 50–100 MB/s (measured on WebView2), and
+    a raw 2.7K atlas is 12 MB a frame; gauge pixels are mostly long runs of
+    one colour (transparent, a flat panel), about 250 KB a frame as runs.
+  * Image (logo) gauges never change: Python draws them into the atlas once.
+
+The page is served by this module's own HTTP server on 127.0.0.1 with a
+per-session token, so the canvas is never tainted and nothing but the page,
+its scripts and the export's own frames are served.
+"""
+from __future__ import annotations
+
+import http.server
+import json
+import logging
+import math
+import os
+import secrets
+import socketserver
+import threading
+import urllib.parse
+from typing import Callable, List, Optional
+
+logger = logging.getLogger(__name__)
+
+_FRONTEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frontend')
+# Every gauge renderer except image.js (Image gauges are drawn in Python).
+GAUGE_SCRIPTS = ['base.js', 'numeric.js', 'info.js', 'scoreboard.js', 'bar.js', 'line.js',
+                 'delta.js', 'compare.js', 'multiline.js', 'splits.js', 'sector_bar.js',
+                 'dial.js', 'gmeter.js', 'lean.js', 'map.js']
+_SCRIPTS = {f'gauges/{s}' for s in GAUGE_SCRIPTS} | {'canvas_export.js', 'canvas_export_worker.js'}
+
+_PAGE = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>OpenLap export</title></head>
+<body style="background:#000;color:#888;font:12px sans-serif">Drawing export overlay…
+<script>window.GAUGE_SCRIPTS = %s;</script>
+<script src="/js/canvas_export.js"></script>
+</body></html>"""
+
+_MISSING = object()
+
+
+class CanvasRenderError(RuntimeError):
+    pass
+
+
+def _clean(obj):
+    """JSON-safe copy: NaN/inf become None (JSON has neither), tuples lists."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {str(k): _clean(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_clean(v) for v in obj]
+    if hasattr(obj, 'item'):            # numpy scalar
+        return _clean(obj.item())
+    return obj
+
+
+class _Batch:
+    def __init__(self, seq: int, msg: dict, n: int, renderer: 'CanvasRenderer'):
+        self.seq = seq
+        self.msg = msg                              # what the page is sent
+        self.results: List[Optional[bytes]] = [None] * n
+        self.left = n
+        self.done = threading.Event()
+        self.renderer = renderer
+
+    def get(self, timeout: float = 120.0):
+        """Each frame's atlas as raw RGBA, in order, as a generator: write
+        each frame before taking the next (they share one buffer). Batches
+        must be taken in submission order: a frame carries only the gauges
+        that changed since the one before."""
+        if not self.done.wait(timeout):
+            raise CanvasRenderError('The export page stopped drawing frames '
+                                    f'({self.left} of batch {self.seq} never arrived).')
+        return (self.renderer._apply(body) for body in self.results)
+
+
+class CanvasRenderer:
+    """A webview page that draws overlay atlases on request.
+
+    open_window(url) is called once, on first use, to load the page in a
+    webview (a hidden pywebview window in the app). Use:
+
+        r.start_job(ctx)                         # per export (layout, atlas)
+        b = r.submit([list(frame_gauges(ctx, f)) for f in frames])
+        for rgba in b.get(): ffmpeg.stdin.write(rgba)
+    """
+
+    def __init__(self, open_window: Callable[[str], object]):
+        self._open_window = open_window
+        self._token = secrets.token_urlsafe(16)
+        self._lock = threading.Condition()
+        self._queue: List[_Batch] = []             # submitted, not yet fetched
+        self._pending: dict = {}                   # seq → batch not yet complete
+        self._seq = 0
+        self._job = None                           # sent with the next batch
+        self._job_id = 0
+        self._static: dict = {}                    # gauge idx → (type, data) sent in full
+        self._prev: dict = {}                      # gauge idx → (type, data) last frame
+        self._atlas = None                         # numpy (h, w, 4): the current frame
+        self._tiles = {}                           # gauge idx → tile dict
+        self._window = None
+        self._server = None
+        self.closed = False
+
+    # ── lifecycle ─────────────────────────────────────────────────────────
+    def _ensure_started(self):
+        if self._server is None:
+            handler = type('_H', (_Handler,), {'renderer': self})
+            self._server = _Server(('127.0.0.1', 0), handler)
+            threading.Thread(target=self._server.serve_forever, daemon=True,
+                             name='canvas-export-http').start()
+        if self._window is None:
+            port = self._server.server_address[1]
+            url = f'http://127.0.0.1:{port}/export.html?t={self._token}'
+            if os.environ.get('CANVAS_DEBUG'):
+                url += '&debug=1'
+            if os.environ.get('CANVAS_WORKERS'):
+                url += f"&workers={int(os.environ['CANVAS_WORKERS'])}"
+            logger.info('canvas export: opening the export page')
+            self._window = self._open_window(url) or True
+
+    def close(self):
+        self.closed = True
+        with self._lock:
+            self._lock.notify_all()
+        if self._server is not None:
+            self._server.shutdown()
+            self._server.server_close()
+            self._server = None
+
+    # ── per export ────────────────────────────────────────────────────────
+    def start_job(self, ctx: dict):
+        """A new export: its atlas size and tiles. Forget what was sent."""
+        import numpy as np
+        self._ensure_started()
+        with self._lock:
+            self._job_id += 1
+            self._static, self._prev = {}, {}
+            aw, ah = ctx['atlas']
+            self._atlas = np.zeros((ah, aw, 4), dtype=np.uint8)
+            self._tiles = {t['idx']: t for t in ctx['tiles']}
+            self._job = {'id': self._job_id,
+                         'tiles': [{k: t[k] for k in ('idx', 'w', 'h')} for t in ctx['tiles']]}
+
+    def submit(self, frames: list) -> _Batch:
+        """frames: per frame, the list overlay_worker.frame_gauges() yielded.
+        Returns a batch; its get() gives each frame's atlas."""
+        static, out = {}, []
+        for gauges in frames:
+            items = []
+            for idx, element, gtype, gd, gw, gh in gauges:
+                if element == 'image':
+                    self._draw_image_once(idx, gd, gw, gh)
+                    continue
+                gd = dict(gd)
+                gd['theme'] = gd.pop('_theme', None) or gd.get('theme') or 'Dark'
+                prev = self._prev.get(idx)
+                self._prev[idx] = (gtype, gd)
+                if prev is not None and prev[0] == gtype and prev[1] == gd:
+                    continue                       # unchanged: keep its pixels
+                base = self._static.get(idx)
+                if base is None or base[0] != gtype:
+                    self._static[idx] = (gtype, gd)
+                    static[idx] = {'type': gtype, 'd': _clean(gd)}
+                    diff = {}
+                else:
+                    diff = {k: v for k, v in gd.items() if base[1].get(k, _MISSING) != v}
+                    for k in base[1].keys() - gd.keys():
+                        diff[k] = None
+                items.append({'idx': idx, 'd': _clean(diff)})
+            out.append(items)
+        with self._lock:
+            self._seq += 1
+            msg = {'seq': self._seq, 'frames': out}
+            if static:
+                msg['static'] = static
+            b = _Batch(self._seq, msg, len(frames), self)
+            self._queue.append(b)
+            self._pending[b.seq] = b
+            self._lock.notify_all()
+        return b
+
+    def _draw_image_once(self, idx, g, gw, gh):
+        t = self._tiles.get(idx)
+        if t is None or self._prev.get(idx) == ('Image', g):
+            return
+        self._prev[idx] = ('Image', g)
+        from overlay_worker import _image_gauge
+        img = _image_gauge(g, gw, gh)
+        if img is not None:
+            h, w = min(img.shape[0], t['h']), min(img.shape[1], t['w'])
+            self._atlas[t['ay']:t['ay'] + h, t['ax']:t['ax'] + w] = img[:h, :w]
+
+    def _decode(self, body: bytes) -> list:
+        """One frame's tiles as [(tile, (h, w, 4) RGBA array)]. Runs on the
+        HTTP thread that received the frame, so it overlaps with the export
+        thread writing earlier frames to FFmpeg.
+
+        body: uint32 header [n, idx0, words0, idx1, words1, ...] then each
+        tile's runs, [count, rgba, count, rgba, ...] (see encodeRuns)."""
+        import numpy as np
+        words = np.frombuffer(body, dtype='<u4')
+        n = int(words[0]) if words.size else 0
+        pos, out = 1 + 2 * n, []
+        for i in range(n):
+            idx, count = int(words[1 + 2 * i]), int(words[2 + 2 * i])
+            runs = words[pos:pos + count].reshape(-1, 2)
+            pos += count
+            t = self._tiles.get(idx)
+            if t is None:
+                continue
+            px = np.repeat(runs[:, 1], runs[:, 0])
+            if px.size != t['w'] * t['h']:
+                raise CanvasRenderError(f'Gauge {idx}: {px.size} pixels for a '
+                                        f"{t['w']}x{t['h']} tile")
+            out.append((t, px.view(np.uint8).reshape(t['h'], t['w'], 4)))
+        return out
+
+    def _apply(self, tiles: list):
+        """Write one frame's changed tiles into the atlas; return the atlas
+        as a buffer (valid until the next call)."""
+        if isinstance(tiles, CanvasRenderError):
+            raise tiles
+        for t, px in tiles:
+            self._atlas[t['ay']:t['ay'] + t['h'], t['ax']:t['ax'] + t['w']] = px
+        return memoryview(self._atlas).cast('B')
+
+    # ── called by the HTTP handler ────────────────────────────────────────
+    def _next_batch(self, wait: float) -> Optional[dict]:
+        import time
+        deadline = time.monotonic() + wait
+        with self._lock:
+            while not self._queue and not self.closed:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return None
+                self._lock.wait(left)
+            if self.closed:
+                return None
+            msg = dict(self._queue.pop(0).msg)
+            if self._job is not None:
+                msg['job'] = self._job
+                self._job = None
+            return msg
+
+    def _frame_result(self, seq: int, k: int, data: bytes):
+        try:
+            data = self._decode(data)
+        except CanvasRenderError as e:
+            data = e                               # raised in order, by _apply
+        with self._lock:
+            b = self._pending.get(seq)
+            if b is None or not (0 <= k < len(b.results)) or b.results[k] is not None:
+                return
+            b.results[k] = data
+            b.left -= 1
+            if b.left == 0:
+                self._pending.pop(seq, None)
+                b.done.set()
+
+
+class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+
+
+class _Handler(http.server.BaseHTTPRequestHandler):
+    renderer: CanvasRenderer = None
+    protocol_version = 'HTTP/1.1'
+
+    def log_message(self, *args):
+        pass
+
+    def _send(self, code: int, body: bytes, ctype: str = 'application/json'):
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _authorised(self, q) -> bool:
+        # The page carries the token in its own URL and sends it back; a
+        # page from anywhere else cannot fetch frames or post pixels.
+        return secrets.compare_digest(q.get('t', [''])[0], self.renderer._token)
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        q = urllib.parse.parse_qs(u.query)
+        if u.path == '/export.html' and self._authorised(q):
+            page = _PAGE % json.dumps([f'/js/gauges/{s}' for s in GAUGE_SCRIPTS])
+            return self._send(200, page.encode(), 'text/html; charset=utf-8')
+        if u.path.startswith('/js/') and u.path[len('/js/'):] in _SCRIPTS:
+            with open(os.path.join(_FRONTEND, 'js', *u.path[len('/js/'):].split('/')), 'rb') as f:
+                return self._send(200, f.read(), 'text/javascript; charset=utf-8')
+        if u.path == '/next' and self._authorised(q):
+            msg = self.renderer._next_batch(wait=20.0)
+            return self._send(200, json.dumps(msg or {'idle': True}).encode())
+        self._send(404, b'{}')
+
+    def do_POST(self):
+        u = urllib.parse.urlparse(self.path)
+        q = urllib.parse.parse_qs(u.query)
+        n = int(self.headers.get('Content-Length', '0'))
+        body = self.rfile.read(n) if n else b''
+        if not self._authorised(q):
+            return self._send(403, b'{}')
+        if u.path == '/frame':
+            self.renderer._frame_result(int(q['seq'][0]), int(q['k'][0]), body)
+            return self._send(200, b'{}')
+        if u.path == '/log':
+            logger.warning('canvas export page: %s', body.decode(errors='replace')[:2000])
+            return self._send(200, b'{}')
+        self._send(404, b'{}')
+
+
+# ── The app's renderer: a hidden pywebview window, opened on first use ──────
+
+_APP_RENDERER: Optional[CanvasRenderer] = None
+_APP_LOCK = threading.Lock()
+
+
+def enabled() -> bool:
+    """Prototype switch: OPENLAP_CANVAS_EXPORT=1 draws exports with Canvas."""
+    return os.environ.get('OPENLAP_CANVAS_EXPORT', '') not in ('', '0')
+
+
+def app_renderer() -> CanvasRenderer:
+    """The app-wide renderer, in a hidden window of the running app."""
+    global _APP_RENDERER
+    with _APP_LOCK:
+        if _APP_RENDERER is None:
+            def open_window(url):
+                import webview
+                return webview.create_window('OpenLap export', url, hidden=True,
+                                             width=400, height=300)
+            _APP_RENDERER = CanvasRenderer(open_window)
+        return _APP_RENDERER
