@@ -254,8 +254,13 @@ def run_export(
 
     # One worker pool for the whole export: each pool start re-imports
     # numpy/matplotlib in every worker, a couple of seconds per lap on Windows.
-    pool = None
-    if workers > 1:
+    pool = canvas = None
+    import canvas_export
+    if canvas_export.enabled():
+        # Prototype: the editor's Canvas renderers draw the gauges, in a
+        # hidden window of the app (canvas_export.py); no worker pool.
+        canvas = canvas_export.app_renderer()
+    elif workers > 1:
         from multiprocessing import Pool
         pool = Pool(workers)
 
@@ -406,6 +411,7 @@ def run_export(
                         output_height=output_height, output_fps=output_fps,
                         bitrate_kbps=bitrate_kbps,
                         video_layers=layers,
+                        canvas=canvas,
                     )
                 except Exception as e:
                     item_ok = False

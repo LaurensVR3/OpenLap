@@ -35,7 +35,7 @@ from utils import _run, _popen, ffmpeg_path, ffprobe_path
 import numpy as np
 
 from data_model import Session, Lap
-from overlay_worker import (render_frame_worker, render_overlay, atlas_layout,
+from overlay_worker import (render_frame_worker, render_overlay, atlas_layout, frame_gauges,
                             pack_context, scale_factor, default_layout)   # noqa: F401
 from exceptions import VideoConcatError, VideoMuxError, LapOutOfRangeError
 from gauge_channels import HISTORY_WINDOW_S, resample_history
@@ -770,6 +770,7 @@ def render_lap(
     video_layers:       Optional[List[dict]] = None,  # [{gauge_idx, clips, offset}] (video_layers.py)
     output_fps:         Optional[float] = None,             # frame rate to convert to, or None
     bitrate_kbps:       int = 0,                            # 0 = constant quality (crf)
+    canvas=None,                                # canvas_export.CanvasRenderer (prototype), or None
 ) -> None:
     """
     Render one video with telemetry overlay. Raises on any failure; the
@@ -808,7 +809,7 @@ def render_lap(
                 n_workers, show_map, show_telemetry, padding, is_bike, layout,
                 log, prog, reference_lap, info_overrides, overlay_only,
                 track_map_geometry, track_map_areas, speed_unit, is_cancelled,
-                pool, output_height, output_fps, bitrate_kbps, video_layers)
+                pool, output_height, output_fps, bitrate_kbps, video_layers, canvas)
     except _Cancelled:
         log("  Cancelled.")
     finally:
@@ -823,7 +824,7 @@ def _render(info, clips, clip_durations, out_path, session, job, sync_offset, en
             n_workers, show_map, show_telemetry, padding, is_bike, layout,
             log, prog, reference_lap, info_overrides, overlay_only,
             track_map_geometry, track_map_areas, speed_unit, is_cancelled,
-            pool, output_height, output_fps, bitrate_kbps, video_layers=None):
+            pool, output_height, output_fps, bitrate_kbps, video_layers=None, canvas=None):
     if info is not None:
         vw, vh, fps = info.width, info.height, info.fps
         total = info.total_frames
@@ -950,7 +951,11 @@ def _render(info, clips, clip_durations, out_path, session, job, sync_offset, en
                 f'Check that your FFmpeg build works: Settings, then Detect Encoders.')
 
     own_pool = None
-    if pool is None and n_workers > 1 and overlay:
+    if canvas is not None and overlay:
+        log("  Gauges: drawn by the editor's Canvas renderers (prototype)")
+        canvas.start_job(ctx)
+        pool = None
+    elif pool is None and n_workers > 1 and overlay:
         from multiprocessing import Pool
         pool = own_pool = Pool(n_workers)
 
@@ -962,7 +967,8 @@ def _render(info, clips, clip_durations, out_path, session, job, sync_offset, en
             written, early_end = _feed_overlay_frames(
                 proc, pool, ctx_id, ctx_blob, session, job, dt_state, reference_lap,
                 f_start, n_frames, fps_f, sync_offset, lap_t0, lap_dur, map_arr,
-                is_cancelled, prog, n_workers)
+                is_cancelled, prog, n_workers,
+                canvas=(canvas, ctx) if canvas is not None else None)
             try:
                 proc.stdin.close()
             except OSError:
@@ -1055,10 +1061,14 @@ def _apply_output_conversion(cmd: List[str], output_size, output_fps, overlay_on
 
 def _feed_overlay_frames(proc, pool, ctx_id, ctx_blob, session, job, dt_state,
                          reference_lap, f_start, n_frames, fps, sync_offset,
-                         lap_t0, lap_dur, map_arr, is_cancelled, prog, n_workers):
+                         lap_t0, lap_dur, map_arr, is_cancelled, prog, n_workers,
+                         canvas=None):
     """Compute each frame's telemetry, have the workers draw it, and write the
     canvases to FFmpeg in order. Workers draw the next chunk while this one
-    is written. Returns (frames written, source ended early)."""
+    is written. Returns (frames written, source ended early).
+
+    canvas: (CanvasRenderer, ctx) to have the webview draw the frames
+    instead of the worker pool (canvas_export, prototype)."""
     # Lap scoreboard: best completed timed lap *before* each lap started.
     total_timed = len(session.timed_laps)
     best_by_lap: dict = {}
@@ -1100,7 +1110,8 @@ def _feed_overlay_frames(proc, pool, ctx_id, ctx_blob, session, job, dt_state,
 
     # Two chunks are in flight at once (one being drawn, one being written),
     # each frame an atlas of several MB, so keep chunks modest.
-    chunk = max(4, n_workers * 2)
+    # The canvas page spreads a chunk over its Web Workers: give it more.
+    chunk = 24 if canvas is not None else max(4, n_workers * 2)
     written = 0
     # Where the time goes, logged at the end: waiting for the workers to draw,
     # FFmpeg accepting frames (i.e. decode/overlay/encode), or preparing tasks.
@@ -1134,7 +1145,9 @@ def _feed_overlay_frames(proc, pool, ctx_id, ctx_blob, session, job, dt_state,
         safe; only a failure that persists stops the export.
         """
         t0 = _time.perf_counter()
-        if not pool:
+        if canvas is not None:
+            out = p.get()
+        elif not pool:
             out = [render_frame_worker(t) for t in p]
         else:
             res, tasks = p
@@ -1166,7 +1179,14 @@ def _feed_overlay_frames(proc, pool, ctx_id, ctx_blob, session, job, dt_state,
         tasks = [(ctx_id, ctx_blob, frame_state(i))
                  for i in range(start, min(start + chunk, n_frames))]
         timing['prepare'] += _time.perf_counter() - t0
-        nxt = (pool.map_async(render_frame_worker, tasks), tasks) if pool else tasks
+        if canvas is not None:
+            renderer, cctx = canvas
+            t0 = _time.perf_counter()
+            batch = [list(frame_gauges(cctx, t[2])) for t in tasks]
+            timing['prepare'] += _time.perf_counter() - t0
+            nxt = renderer.submit(batch)
+        else:
+            nxt = (pool.map_async(render_frame_worker, tasks), tasks) if pool else tasks
         if pending is not None and not write(collect(pending)):
             return done(True)
         pending = nxt

@@ -172,12 +172,45 @@ def render_overlay(ctx: dict, frame: dict):
     """Draw every gauge for one frame into its slot of the atlas
     (ctx['tiles'], ctx['atlas']). Returns an (h, w, 4) uint8 RGBA array."""
     import numpy as np
-    from gauge_channels import gauge_data, GAUGE_CHANNELS, build_multi_data, gauge_data_lap_info
 
-    vw, vh = ctx['vw'], ctx['vh']
     tiles = {t['idx']: t for t in ctx['tiles']}
     aw, ah = ctx['atlas']
     atlas = np.zeros((ah, aw, 4), dtype=np.uint8)
+    for idx, element, gtype, gd, gw, gh in frame_gauges(ctx, frame):
+        try:
+            if element == 'image':
+                img = _image_gauge(gd, gw, gh)
+            else:
+                img = _render_cached(idx, element, gtype, gd, gw, gh)
+        except Exception as e:
+            logger.debug('Failed to render gauge %s: %s', gtype, e)
+            # A style's render() may have called plt.figure() before raising
+            # and never reached the plt.close() in fig_to_rgba(). Workers live
+            # for the whole export, so close everything rather than leak.
+            import matplotlib.pyplot as plt
+            plt.close('all')
+            continue
+        if img is None:
+            continue
+        # Each slot holds one gauge on a transparent background: a copy, not
+        # a blend. FFmpeg does the compositing.
+        ox, oy = tiles[idx]['ax'], tiles[idx]['ay']
+        h, w = min(img.shape[0], tiles[idx]['h']), min(img.shape[1], tiles[idx]['w'])
+        atlas[oy:oy + h, ox:ox + w] = img[:h, :w]
+    return atlas
+
+
+def frame_gauges(ctx: dict, frame: dict):
+    """What every drawn gauge shows in one frame, renderer-independent.
+
+    Yields (idx, element, gtype, data, w, h): the gauge's index in the
+    layout, 'gauge' / 'map' (a style plugin's ELEMENT_TYPE) or 'image' (data
+    is then the gauge dict itself), its type, the data dict its renderer
+    takes, and its size in pixels. Both renderers draw from this: the
+    matplotlib style plugins (render_overlay) and the Canvas renderers of
+    the editor (canvas_export)."""
+    vw, vh = ctx['vw'], ctx['vh']
+    tiles = {t['idx']: t for t in ctx['tiles']}
     layout = ctx['layout'] or default_layout()
     theme  = layout.get('theme', 'Dark')
     speed_unit = ctx.get('speed_unit', 'kmh')
@@ -190,116 +223,113 @@ def render_overlay(ctx: dict, frame: dict):
     ref_lats, ref_lons = ctx.get('ref_lats') or [], ctx.get('ref_lons') or []
 
     for idx, g in enumerate(layout.get('gauges', [])):
-        if not _gauge_drawn(g, ctx['show_map'], ctx['show_telemetry']):
+        if not _gauge_drawn(g, ctx['show_map'], ctx['show_telemetry']) or idx not in tiles:
             continue
         gtype   = g.get('type', 'Dial')
         channel = g.get('channel', 'speed')
-        if idx not in tiles:
-            continue
-        gx, gy, gw, gh = gauge_rect(g, vw, vh)
-        ox, oy = tiles[idx]['ax'], tiles[idx]['ay']   # its slot in the atlas
-        img = None
+        _, _, gw, gh = gauge_rect(g, vw, vh)
         try:
-            if gtype == 'Info':
-                gd = dict(ctx.get('session_meta') or {})
-                # Per-gauge overrides only fill fields the session doesn't
-                # provide, so session data wins over stale editor text.
-                for k, v in (g.get('info_overrides') or {}).items():
-                    if v and not gd.get(f'info_{k}'):
-                        gd[f'info_{k}'] = v
-                gd['selected_fields'] = g.get('selected_fields') or g.get('channels') or []
-                gd['_theme'] = theme
-                img = _render_cached(idx, 'gauge', gtype, gd, gw, gh)
-
-            elif gtype == 'Scoreboard':
-                gd = gauge_data_lap_info(history)
-                gd['selected_fields'] = g.get('selected_fields') or ['lap', 'best', 'current', 'delta']
-                gd['_theme'] = theme
-                img = _render_cached(idx, 'gauge', gtype, gd, gw, gh)
-
-            elif gtype == 'Image':
-                img = _image_gauge(g, gw, gh)
-
-            elif gtype in _MAP_TYPES:
-                if not lap_lats:
-                    continue
-                ref_duration = ctx.get('ref_duration', 0.0)
-                if ref_lats:
-                    if ref_duration > 0 and history:
-                        cur_elapsed = history[-1].get('t', 0.0)
-                        ref_frac    = min(1.0, max(0.0, cur_elapsed / ref_duration))
-                        ref_cur_idx = int(ref_frac * max(0, len(ref_lats) - 1))
-                    else:
-                        ref_cur_idx = int(cur_pt_idx / max(1, len(lap_lats) - 1)
-                                          * max(0, len(ref_lats) - 1))
-                else:
-                    ref_cur_idx = 0
-                osm_on = g.get('track_map_enabled', True)
-                data = {
-                    'lats': lap_lats, 'lons': lap_lons, 'cur_idx': cur_pt_idx,
-                    '_theme': theme,
-                    'zoom_radius_m':  g.get('zoom_radius_m', 150),
-                    'show_ref':       g.get('show_ref', True),
-                    'ref_lats':       ref_lats,
-                    'ref_lons':       ref_lons,
-                    'ref_cur_idx':    ref_cur_idx,
-                    'track_map_lats':  ctx.get('track_map_lats', []) if osm_on else [],
-                    'track_map_lons':  ctx.get('track_map_lons', []) if osm_on else [],
-                    'track_map_areas': ctx.get('track_map_areas', []) if osm_on else [],
-                }
-                img = _render_cached(idx, 'map', gtype, data, gw, gh)
-
-            elif history:
-                if gtype == 'Multi-Line':
-                    sub_channels = g.get('multi_channels') or g.get('channels') or []
-                    if not sub_channels:
-                        continue
-                    gd = build_multi_data(sub_channels, history, ref_history,
-                                          unit=speed_unit, extra_meta=extra_meta)
-                    gd['_theme'] = theme
-                else:
-                    if gtype == 'G-Meter':
-                        channel = 'g_meter'   # fixed by the type itself, not user-selectable
-                    gd = gauge_data(channel, history, unit=speed_unit, extra_meta=extra_meta)
-                    gd['lap_duration'] = ctx.get('lap_duration', 0.0)
-                    gd['is_bike']      = ctx.get('is_bike', False)
-                    gd['_theme']       = theme
-                    cur_elapsed = history[-1].get('t', 0.0)
-                    gd['sectors'] = [
-                        {**s, 'done': s['done'] and s.get('boundary_elapsed', float('inf')) <= cur_elapsed}
-                        for s in ctx.get('sectors') or []
-                    ]
-                    if channel == 'speed':
-                        gd['max_val'] = ctx.get('max_speed', gd['max_val'])
-                    if ref_history and channel in GAUGE_CHANNELS:
-                        hk = GAUGE_CHANNELS[channel]['hist_key']
-                        ref_vals = [p.get(hk, 0.0) for p in ref_history]
-                        if channel == 'speed' and speed_unit != 'kmh':
-                            from units import KMH_PER_UNIT
-                            factor = KMH_PER_UNIT.get(speed_unit, 1.0)
-                            ref_vals = [v * factor for v in ref_vals]
-                        gd['ref_history_vals'] = ref_vals
-                    if gtype == 'G-Meter':
-                        gd['history_gy'] = [p.get('gy', 0.0) for p in history]
-                        gd['value_gy']   = history[-1].get('gy', 0.0)
-                img = _render_cached(idx, 'gauge', gtype, gd, gw, gh)
+            item = _gauge_frame_data(ctx, g, gtype, channel, theme, speed_unit, extra_meta,
+                                     history, ref_history, cur_pt_idx,
+                                     lap_lats, lap_lons, ref_lats, ref_lons)
         except Exception as e:
-            logger.debug('Failed to render gauge %s/%s: %s', gtype, channel, e)
-            # A style's render() may have called plt.figure() before raising
-            # and never reached the plt.close() in fig_to_rgba(). Workers live
-            # for the whole export, so close everything rather than leak.
-            import matplotlib.pyplot as plt
-            plt.close('all')
+            logger.debug('Failed to build data for gauge %s/%s: %s', gtype, channel, e)
             continue
+        if item is not None:
+            element, gd = item
+            yield idx, element, gtype, gd, gw, gh
 
-        if img is None:
-            continue
-        # Each slot holds one gauge on a transparent background: a copy, not
-        # a blend. FFmpeg does the compositing.
-        h, w = min(img.shape[0], tiles[idx]['h']), min(img.shape[1], tiles[idx]['w'])
-        atlas[oy:oy + h, ox:ox + w] = img[:h, :w]
 
-    return atlas
+def _gauge_frame_data(ctx, g, gtype, channel, theme, speed_unit, extra_meta,
+                      history, ref_history, cur_pt_idx,
+                      lap_lats, lap_lons, ref_lats, ref_lons):
+    """(element, data) for one gauge in one frame, or None when it shows
+    nothing (see frame_gauges)."""
+    from gauge_channels import gauge_data, GAUGE_CHANNELS, build_multi_data, gauge_data_lap_info
+    if gtype == 'Info':
+        gd = dict(ctx.get('session_meta') or {})
+        # Per-gauge overrides only fill fields the session doesn't
+        # provide, so session data wins over stale editor text.
+        for k, v in (g.get('info_overrides') or {}).items():
+            if v and not gd.get(f'info_{k}'):
+                gd[f'info_{k}'] = v
+        gd['selected_fields'] = g.get('selected_fields') or g.get('channels') or []
+        gd['_theme'] = theme
+        return 'gauge', gd
+
+    if gtype == 'Scoreboard':
+        gd = gauge_data_lap_info(history)
+        gd['selected_fields'] = g.get('selected_fields') or ['lap', 'best', 'current', 'delta']
+        gd['_theme'] = theme
+        return 'gauge', gd
+
+    if gtype == 'Image':
+        return 'image', g
+
+    if gtype in _MAP_TYPES:
+        if not lap_lats:
+            return None
+        ref_duration = ctx.get('ref_duration', 0.0)
+        if ref_lats:
+            if ref_duration > 0 and history:
+                cur_elapsed = history[-1].get('t', 0.0)
+                ref_frac    = min(1.0, max(0.0, cur_elapsed / ref_duration))
+                ref_cur_idx = int(ref_frac * max(0, len(ref_lats) - 1))
+            else:
+                ref_cur_idx = int(cur_pt_idx / max(1, len(lap_lats) - 1)
+                                  * max(0, len(ref_lats) - 1))
+        else:
+            ref_cur_idx = 0
+        osm_on = g.get('track_map_enabled', True)
+        return 'map', {
+            'lats': lap_lats, 'lons': lap_lons, 'cur_idx': cur_pt_idx,
+            '_theme': theme,
+            'zoom_radius_m':  g.get('zoom_radius_m', 150),
+            'show_ref':       g.get('show_ref', True),
+            'ref_lats':       ref_lats,
+            'ref_lons':       ref_lons,
+            'ref_cur_idx':    ref_cur_idx,
+            'track_map_lats':  ctx.get('track_map_lats', []) if osm_on else [],
+            'track_map_lons':  ctx.get('track_map_lons', []) if osm_on else [],
+            'track_map_areas': ctx.get('track_map_areas', []) if osm_on else [],
+        }
+
+    if not history:
+        return None
+    if gtype == 'Multi-Line':
+        sub_channels = g.get('multi_channels') or g.get('channels') or []
+        if not sub_channels:
+            return None
+        gd = build_multi_data(sub_channels, history, ref_history,
+                              unit=speed_unit, extra_meta=extra_meta)
+        gd['_theme'] = theme
+        return 'gauge', gd
+
+    if gtype == 'G-Meter':
+        channel = 'g_meter'   # fixed by the type itself, not user-selectable
+    gd = gauge_data(channel, history, unit=speed_unit, extra_meta=extra_meta)
+    gd['lap_duration'] = ctx.get('lap_duration', 0.0)
+    gd['is_bike']      = ctx.get('is_bike', False)
+    gd['_theme']       = theme
+    cur_elapsed = history[-1].get('t', 0.0)
+    gd['sectors'] = [
+        {**s, 'done': s['done'] and s.get('boundary_elapsed', float('inf')) <= cur_elapsed}
+        for s in ctx.get('sectors') or []
+    ]
+    if channel == 'speed':
+        gd['max_val'] = ctx.get('max_speed', gd['max_val'])
+    if ref_history and channel in GAUGE_CHANNELS:
+        hk = GAUGE_CHANNELS[channel]['hist_key']
+        ref_vals = [p.get(hk, 0.0) for p in ref_history]
+        if channel == 'speed' and speed_unit != 'kmh':
+            from units import KMH_PER_UNIT
+            factor = KMH_PER_UNIT.get(speed_unit, 1.0)
+            ref_vals = [v * factor for v in ref_vals]
+        gd['ref_history_vals'] = ref_vals
+    if gtype == 'G-Meter':
+        gd['history_gy'] = [p.get('gy', 0.0) for p in history]
+        gd['value_gy']   = history[-1].get('gy', 0.0)
+    return 'gauge', gd
 
 
 def render_frame_worker(task) -> bytes:
