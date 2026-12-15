@@ -926,14 +926,20 @@
     const gw = Math.max(32, Math.round(gauge.w * w));
     const gh = Math.max(24, Math.round(gauge.h * h));
 
-    gEl.width  = gw;
-    gEl.height = gh;
+    // At the screen's pixel density (sharp at 150-250 % display scaling),
+    // and the backing store only reallocated when the size changes: this
+    // runs for every video frame while the preview plays.
+    const dpr = Math.min(window.devicePixelRatio || 1, 4);
+    const pw = Math.round(gw * dpr), ph = Math.round(gh * dpr);
+    if (gEl.width !== pw || gEl.height !== ph) { gEl.width = pw; gEl.height = ph; }
     gEl.style.left = `${gauge.x * 100}%`;
     gEl.style.top  = `${gauge.y * 100}%`;
     gEl.style.width  = `${gauge.w * 100}%`;
     gEl.style.height = `${gauge.h * 100}%`;
 
     const ctx = gEl.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform?.(dpr, 0, 0, dpr, 0, 0);   // (absent in the tests' canvas stub)
     ctx.clearRect(0, 0, gw, gh);
 
     const renderer = GAUGE_RENDERERS[gauge.type];
