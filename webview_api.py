@@ -726,9 +726,19 @@ class WebviewAPI:
 
         Called by JS after collecting results from all telemetry paths so the
         cache always reflects the complete set, not just the last path scanned.
+
+        Each entry's track name is filled in here, from the file itself, when
+        it is missing. The personal-best and day-best reference laps, the
+        reference-lap picker and the track rename find sessions by this field,
+        and leaving it to the page was unreliable: a rescan hands the page new
+        session objects, which it never filled in again, so every entry was
+        saved with an empty track and no reference lap was ever found.
         """
         from app_config import SCAN_CACHE_FILE
         from utils import write_json_atomic
+        for s in sessions or []:
+            if isinstance(s, dict) and s.get('csv_path') and not s.get('track'):
+                s['track'] = self.get_session_meta(s['csv_path']).get('track') or ''
         try:
             write_json_atomic(SCAN_CACHE_FILE, {'sessions': sessions}, indent=2)
             logger.info('Saved %d sessions to scan cache', len(sessions))
