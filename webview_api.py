@@ -16,6 +16,7 @@ import os
 import re
 import socketserver
 import threading
+import time
 import urllib.parse
 from dataclasses import asdict
 from pathlib import Path
@@ -319,6 +320,36 @@ class WebviewAPI:
                 logger.debug('get_video_fps failed for %s', path, exc_info=True)
                 return 0.0
         return cache[path]
+
+    def get_video_timeline(self, paths: list) -> dict:
+        """One recording's clips laid end to end, as the export reads them:
+        {clips: [{path, start, duration, fps, width, height}], duration}.
+        A player shows clip i from video time *start*, so a lap in a later
+        chapter plays its own footage (sync offsets count from the first
+        clip's start). Only videos the app already knows (scanned, assigned
+        or picked) are probed. The timeline stops at a clip that is unknown
+        or unreadable: every later clip's start would be wrong without it."""
+        from video_renderer import probe_video
+        cache = self.__dict__.setdefault('_timeline_cache', {})
+        clips, t = [], 0.0
+        for p in paths or []:
+            if not isinstance(p, str) or not _is_known_video_path(p):
+                logger.warning('get_video_timeline: not a known video: %s', p)
+                break
+            try:
+                st = os.stat(p)
+                key = (_norm_video_path(p), st.st_size, st.st_mtime)
+                if key not in cache:
+                    info = probe_video(p)
+                    cache[key] = {'duration': float(info.duration), 'fps': float(info.fps),
+                                  'width': info.width, 'height': info.height}
+            except Exception:
+                logger.warning('get_video_timeline: cannot read %s', p, exc_info=True)
+                break
+            c = cache[key]
+            clips.append({'path': p, 'start': round(t, 6), **c})
+            t += c['duration']
+        return {'clips': clips, 'duration': round(t, 6)}
 
     # ── Config ────────────────────────────────────────────────────────────────
     def get_config(self) -> dict:
@@ -962,11 +993,25 @@ class WebviewAPI:
             if not session or not (0 <= int(lap_idx) < len(session.laps)):
                 return {'ok': False, 'desc': 'no such lap'}
             lap = session.laps[int(lap_idx)]
-            ref, desc = resolve_reference_lap(
-                ref_mode=ref_mode, sess=session, session_info=dict(self._config.session_info),
-                scan_cache=load_scan_cache(), ref_lap_csv_path=ref_lap_csv_path or '',
-                ref_lap_num=int(ref_lap_num or 0), current_lap_num=lap.lap_num,
-                load_session_fn=self._load_session)
+            # The reference is the same for every lap of a session (bar "best
+            # so far"), but finding a personal or day best reads every session
+            # at the track: ~6 s for 38 sessions. Remember it for a few minutes,
+            # so playing through a session's laps does not repeat that per lap.
+            key = (ref_mode, os.path.normcase(csv_path), ref_lap_csv_path or '', int(ref_lap_num or 0),
+                   lap.lap_num if ref_mode == 'session_best_so_far' else None)
+            cache = self.__dict__.setdefault('_ref_lap_cache', {})
+            hit = cache.get(key)
+            if hit and time.monotonic() - hit[0] < 300:
+                ref, desc = hit[1], hit[2]
+            else:
+                ref, desc = resolve_reference_lap(
+                    ref_mode=ref_mode, sess=session, session_info=dict(self._config.session_info),
+                    scan_cache=load_scan_cache(), ref_lap_csv_path=ref_lap_csv_path or '',
+                    ref_lap_num=int(ref_lap_num or 0), current_lap_num=lap.lap_num,
+                    load_session_fn=self._load_session)
+                if len(cache) > 64:
+                    cache.clear()
+                cache[key] = (time.monotonic(), ref, desc)
             if ref is None:
                 return {'ok': False, 'desc': desc}
             dt_state = vr._setup_delta_time(ref, vr.RenderJob('', lap), session)

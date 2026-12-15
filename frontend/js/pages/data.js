@@ -364,7 +364,12 @@
 
 <!-- Primary actions: visible up top, no scrolling needed -->
 <div style="display:flex; gap:6px; flex-shrink:0;">
-  <button class="btn btn-accent" id="dr-goto-overlay"
+  <button class="btn btn-accent" id="dr-goto-analysis"
+          title="Play the session with its gauges and telemetry traces"
+          style="flex:1; padding:9px; font-size:11px; font-weight:600; border-radius:var(--radius);">
+    ▶ Watch
+  </button>
+  <button class="btn btn-secondary" id="dr-goto-overlay"
           style="flex:1; padding:9px; font-size:11px; font-weight:600; border-radius:var(--radius);">
     Open in Overlay →
   </button>
@@ -861,6 +866,21 @@ ${renderSecondaryCard(s)}
         if (e.key === 'Enter')  saveTrack();
         if (e.key === 'Escape') renderRight();
       });
+    });
+
+    // Watch: the Analysis page plays the whole session from the best lap.
+    pane.querySelector('#dr-goto-analysis')?.addEventListener('click', () => {
+      const laps = _lapDetails[s.csv_path] || [];
+      const lap  = laps.find(l => l.is_best) || laps[0];
+      State.set('previewSession', {
+        csv_path:    s.csv_path,
+        lap_idx:     lap ? lap.lap_idx : 0,
+        video_paths: s.video_paths || [],
+        sync_offset: s.sync_offset ?? 0,
+        source:      s.source || 'RaceBox',
+        csv_start:   s.csv_start  || null,
+      });
+      Router.navigate('analysis');
     });
 
     // Open in Overlay

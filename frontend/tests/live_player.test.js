@@ -1,0 +1,132 @@
+/**
+ * live_data.js (what gauges show, interpolated between samples) and
+ * overlay_player.js (the session timeline: clips, laps, sync offset).
+ */
+import { readFileSync } from 'fs';
+import { resolve, dirname } from 'path';
+import { fileURLToPath } from 'url';
+import { loadLiveData } from './helpers.js';
+
+const JS_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../js');
+
+function loadPlayer() {
+  const code = readFileSync(resolve(JS_ROOT, 'overlay_player.js'), 'utf8');
+  return new Function(`${code}; return OverlayPlayer;`)();
+}
+
+// Four samples at 25 Hz: speed climbs 10 km/h per sample, gear steps up.
+const PTS = [
+  { t: 0.00, speed: 100, gx: 0.0, gy: 0.0, lat: 50.0000, lon: 5.0000, gear: 3, delta_time: 0 },
+  { t: 0.04, speed: 110, gx: 0.2, gy: 0.4, lat: 50.0001, lon: 5.0002, gear: 3, delta_time: 0.1 },
+  { t: 0.08, speed: 120, gx: 0.4, gy: 0.8, lat: 50.0002, lon: 5.0004, gear: 4, delta_time: 0.2 },
+  { t: 0.12, speed: 130, gx: 0.6, gy: 1.2, lat: 50.0003, lon: 5.0006, gear: 4, delta_time: 0.3 },
+];
+
+describe('LiveData', () => {
+  const LiveData = loadLiveData();
+  const state = idx => ({ points: PTS, lats: PTS.map(p => p.lat), lons: PTS.map(p => p.lon),
+                          idx, laps: [{ lap_num: 1, duration: 60 }], lapIdx: 0, speedUnit: 'kmh' });
+
+  it('finds the fractional sample index of a lap time', () => {
+    expect(LiveData.indexAt(PTS, 0.06)).toBeCloseTo(1.5);
+    expect(LiveData.indexAt(PTS, -1)).toBe(0);
+    expect(LiveData.indexAt(PTS, 9)).toBe(3);
+    expect(LiveData.indexAt(PTS, 0.08)).toBeCloseTo(2);
+  });
+
+  it('interpolates numbers between samples but never a stepped channel like gear', () => {
+    const p = LiveData.pointAt(PTS, 1.25);
+    expect(p.speed).toBeCloseTo(112.5);
+    expect(p.gear).toBe(3);
+    expect(LiveData.pointAt(PTS, 1.75).gear).toBe(4);
+    expect(LiveData.pointAt(PTS, 2)).toBe(PTS[2]);   // an integer index is that sample
+  });
+
+  it('gives a gauge the value between samples, with its history ending there', () => {
+    const d = LiveData.build('Numeric', 'speed', state(1.5), { type: 'Numeric', channel: 'speed' });
+    expect(d.value).toBeCloseTo(115);
+    expect(d.history_vals[d.history_vals.length - 1]).toBeCloseTo(115);
+    expect(d.history_vals.slice(0, -1)).toEqual([100, 110]);
+  });
+
+  it('places the map dot between samples, and keeps the whole-sample index for the driven path', () => {
+    const d = LiveData.build('Circuit', '', state(2.5), { type: 'Circuit' });
+    expect(d.cur_idx).toBe(2);
+    expect(d.cur_lat).toBeCloseTo(50.00025);
+    expect(d.cur_lon).toBeCloseTo(5.0005);
+  });
+
+  it('runs the lap clock smoothly between samples', () => {
+    const d = LiveData.build('Scoreboard', '', state(0.5), { type: 'Scoreboard' });
+    expect(d.lap_elapsed).toBeCloseTo(0.02);
+  });
+
+  it('returns null without telemetry, so the editor can show sample data', () => {
+    expect(LiveData.build('Numeric', 'speed', { points: [] }, null)).toBeNull();
+  });
+
+  it('converts speed to the display unit', () => {
+    const d = LiveData.build('Numeric', 'speed', { ...state(0), speedUnit: 'mph' }, null);
+    expect(d.value).toBeCloseTo(62.1371);
+    expect(d.unit).toBe('mph');
+  });
+});
+
+describe('OverlayPlayer timeline', () => {
+  let OverlayPlayer, root;
+  beforeEach(() => {
+    loadLiveData();
+    OverlayPlayer = loadPlayer();
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+    HTMLCanvasElement.prototype.getContext = () => null;
+    HTMLMediaElement.prototype.pause = () => {};
+    HTMLMediaElement.prototype.load = () => {};
+    root = document.createElement('div');
+    document.body.appendChild(root);
+  });
+  afterEach(() => root.remove());
+
+  const LAPS = [
+    { lap_num: 0, elapsed_start: 0,  duration: 20, is_outlap: true },
+    { lap_num: 1, elapsed_start: 20, duration: 60 },
+    { lap_num: 2, elapsed_start: 80, duration: 58 },
+  ];
+
+  it('knows which lap a session time falls in, and when it is outside them all', () => {
+    const p = new OverlayPlayer(root);
+    p.laps = LAPS;
+    expect(p.lapAt(-1)).toBe(-1);
+    expect(p.lapAt(0)).toBe(0);
+    expect(p.lapAt(19.99)).toBe(0);
+    expect(p.lapAt(20)).toBe(1);
+    expect(p.lapAt(137.9)).toBe(2);
+    expect(p.lapAt(200)).toBe(-1);
+    p.destroy();
+  });
+
+  it('finds the clip a timeline time is in, clips laid end to end', () => {
+    const p = new OverlayPlayer(root);
+    p.clips = [{ start: 0, duration: 409.1 }, { start: 409.1, duration: 409.2 }, { start: 818.3, duration: 157 }];
+    expect(p._clipIndexAt(0)).toBe(0);
+    expect(p._clipIndexAt(409.09)).toBe(0);
+    expect(p._clipIndexAt(409.1)).toBe(1);
+    expect(p._clipIndexAt(900)).toBe(2);
+    p.destroy();
+  });
+
+  it('without a video, plays the laps on a clock and lands just inside a lap', async () => {
+    const p = new OverlayPlayer(root);
+    const seen = [];
+    await p.load({ timeline: { clips: [], duration: 0 }, offset: 5, laps: LAPS,
+                   layout: { gauges: [] }, ctx: {}, loadLap: async () => ({ points: PTS }) });
+    p.onFrame = f => seen.push(f);
+    expect(p.offset).toBe(0);            // no video: no sync offset to apply
+    expect(p._end()).toBe(138);
+    await p.gotoLap(2);
+    const f = seen[seen.length - 1];
+    expect(f.lapIdx).toBe(2);
+    expect(f.lapT).toBeGreaterThan(0);
+    expect(f.lapT).toBeLessThan(0.05);
+    p.destroy();
+  });
+});

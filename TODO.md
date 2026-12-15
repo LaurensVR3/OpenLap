@@ -69,7 +69,19 @@ Findings from the full code/feature review (2026-09-25). Roughly in suggested fi
 
 Shortcomings left after the 0.4.0 work, roughly in priority order.
 
-- [ ] **Previews play only a session's first clip** — the Data tab and Overlay editor load `video_paths[0]`, so a lap in a later chapter (after ~409 s on DJI files) shows the wrong video in the preview while the export is right. Switch clips by timeline position, as `_tickLayers` already does for Video gauges.
+- [ ] **Previews play only a session's first clip** — the Data tab and Overlay editor load `video_paths[0]`, so a lap in a later chapter (after ~409 s on DJI files) shows the wrong video in the preview while the export is right. The Analysis page's `OverlayPlayer` plays every clip; the editor should use it too.
+
+## In-app playback and telemetry analysis (branch `feature/analysis`)
+
+Goal (2026-12-15): watching a lap with its telemetry inside OpenLap is good enough that exporting is optional, and OpenLap is a full telemetry analysis app.
+
+- [x] **Analysis page**: whole session plays lap after lap across clips, overlay gauges drawn per video frame and interpolated between samples, 0.25–4×, frame step, full screen; lap table; channel-vs-distance trace with reference lap and delta, cursor synced to the video, click to seek. Sessions without video play on a clock. Measured on 2.7K DJI footage at 2.5× display scaling: 1× and 2× with no dropped frames from the overlay; at 4× the decoder drops about half the frames with or without gauges.
+- [ ] Video gauges (second camera, reference lap video) in the player.
+- [ ] The editor preview on `OverlayPlayer` (all clips, sharp at high DPI, interpolated) instead of its own loop.
+- [ ] Personal/day-best reference: first lookup reads every session at the track (~6–17 s); keep a best-lap index in the scan cache instead.
+- [ ] Lap comparison: any two laps (other sessions too) overlaid in the trace, both videos side by side in sync.
+- [ ] More analysis views: several channels stacked, track map coloured by speed/delta, sector and theoretical-best tables, min/max speed per corner, session and setup notes.
+- [ ] Export from the same renderer (`proto/canvas-export`), so the export looks exactly like the player.
 - [ ] **Gauge drawing is the export bottleneck** — ~235 ms/frame/worker for the "Kart" layout at 2.7K (Zoomed map 156 ms, Multi-Line 130 ms). Quick win: default `workers` to `cpu_count - 2` instead of 4. Bigger win: reuse matplotlib figures between frames, or draw with something lighter.
 - [ ] **Real-footage checks for new features** — Video gauge audio sync is only validated on disguised real audio, not a real second camera; GoPro only on GoPro's walking-pace sample clips, not track footage.
 - [ ] **Every gauge is written twice** (JS preview + Python export). Parity tests cover channel tables and history, not pixels; a visual change still needs both edits and can diverge unnoticed.

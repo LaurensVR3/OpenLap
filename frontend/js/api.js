@@ -122,6 +122,7 @@ const API = (() => {
 
     startExport:       (params)        => call('start_export', params),
     getVideoFps:       (path)          => call('get_video_fps', path),
+    getVideoTimeline:  (paths)         => call('get_video_timeline', paths),
     checkForUpdate:    ()              => call('check_for_update'),
     openUrl:           (url)           => call('open_url', url),
     setSecondCamera:   (csv, paths)    => call('set_second_camera', csv, paths),

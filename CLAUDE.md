@@ -8,12 +8,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Run the app
 python main.py
 
-# Python tests (765 passing)
+# Python tests (773 passing)
 python -m pytest tests/ -q
 python -m pytest tests/test_racebox_data.py -q          # single file
 python -m pytest tests/ -k "test_delta" -q              # single test by name
 
-# JS tests (frontend/tests/, run with Vitest + jsdom; 115 passing)
+# JS tests (frontend/tests/, run with Vitest + jsdom; 129 passing)
 npm run test:run           # one-shot
 npm test                   # watch mode
 
@@ -49,10 +49,12 @@ Every gauge style exists **twice**:
 
 | Stack | Location | Used for |
 |---|---|---|
-| JS Canvas renderers | `frontend/js/gauges/*.js` | Live preview in overlay editor |
+| JS Canvas renderers | `frontend/js/gauges/*.js` | Live preview in overlay editor, Analysis page player |
 | Python/matplotlib plugins | `styles/*.py` | Video export frames |
 
-When adding or changing a gauge style, **both** must be updated to stay in sync. `base.js` and `overlay_utils.py` / `overlay_themes.py` define the shared drawing primitives and theme tokens — keep them consistent. `tests/test_preview_export_parity.py` fails if a style plugin lacks an editor entry or JS renderer, or if the editor's channel table or history window (`HISTORY_WINDOW_S`, 4 s resampled to `HISTORY_POINTS`) drifts from `gauge_channels.py`. The `Video` gauge type has no style plugin: FFmpeg overlays a second recording into its box (`video_layers.py`).
+What each gauge shows from real telemetry at a moment of a lap is built once in JS, `frontend/js/live_data.js` (`LiveData.build`), for both the editor preview and the Analysis player; it interpolates between samples (fractional sample index) so gauges move at the video's frame rate. The export's counterpart is `overlay_worker` / `gauge_channels.py`.
+
+When adding or changing a gauge style, **both** must be updated to stay in sync. `base.js` and `overlay_utils.py` / `overlay_themes.py` define the shared drawing primitives and theme tokens — keep them consistent. `tests/test_preview_export_parity.py` fails if a style plugin lacks an editor entry or JS renderer, or if `live_data.js`'s channel table or history window (`HISTORY_WINDOW_S`, 4 s resampled to `HISTORY_POINTS`) drifts from `gauge_channels.py`. The `Video` gauge type has no style plugin: FFmpeg overlays a second recording into its box (`video_layers.py`).
 
 ### Python style plugins
 
@@ -95,6 +97,8 @@ Sync offsets are stored in `offsets` (csv_path → float), `offset_sources` (csv
 - `api.js` — thin wrappers around `window.pywebview.api` calls
 - `state.js` — client-side app state
 - `router.js` — SPA page switching
-- `pages/` — per-tab logic (Data, Overlay, Export, Settings)
+- `pages/` — per-tab logic (Data, Analysis, Overlay, Export, Settings)
+- `live_data.js` — gauge data from telemetry (shared by the editor preview and the player)
+- `overlay_player.js` — `OverlayPlayer`: plays a session's whole recording (clips end to end from `get_video_timeline`, next clip preloaded in a second `<video>`) with the overlay drawn per presented frame (`requestVideoFrameCallback`) on one canvas; laps follow each other. The Analysis page (`pages/analysis.js`) adds the lap table and a channel-vs-distance trace with the reference lap and delta.
 - `gauges/` — Canvas gauge renderers; `base.js` has shared utilities (`drawBackground`, `scaleFont`, `fmtValue`, theme definitions)
 

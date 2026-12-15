@@ -20,6 +20,10 @@
           <span class="nav-icon">📂</span>
           <span class="nav-label">Data</span>
         </li>
+        <li class="nav-item" data-page="analysis">
+          <span class="nav-icon">▶️</span>
+          <span class="nav-label">Analysis</span>
+        </li>
         <li class="nav-item" data-page="editor">
           <span class="nav-icon">🎨</span>
           <span class="nav-label">Overlay</span>
@@ -64,8 +68,13 @@
   <script src="js/gauges/map.js"></script>
   <script src="js/gauges/image.js"></script>
 
+  <!-- What gauges show from telemetry, and the in-app player (editor + Analysis) -->
+  <script src="js/live_data.js"></script>
+  <script src="js/overlay_player.js"></script>
+
   <script src="js/pages/data.js"></script>
   <script src="js/pages/editor.js"></script>
+  <script src="js/pages/analysis.js"></script>
   <script src="js/pages/export.js"></script>
   <script src="js/pages/settings.js"></script>
   <script>

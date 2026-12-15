@@ -33,8 +33,20 @@ export function loadState() {
  * The IIFE self-registers with the Router mock via Router.register().
  */
 export function loadPage(relPath) {
+  // Shared modules the pages use as globals, as index.html loads them.
+  loadLiveData();
   const code = readFileSync(resolve(JS_ROOT, relPath), 'utf8');
   new Function(code)();
+}
+
+/**
+ * Load live_data.js (what each gauge shows from real telemetry) and pin
+ * LiveData to globalThis, as the editor and the Analysis page use it.
+ */
+export function loadLiveData() {
+  const code = readFileSync(resolve(JS_ROOT, 'live_data.js'), 'utf8');
+  globalThis.LiveData = new Function(`${code}; return LiveData;`)();
+  return globalThis.LiveData;
 }
 
 /**

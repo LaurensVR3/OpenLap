@@ -3,7 +3,8 @@
  *
  * Mirrors styles/map_circuit.py and styles/map_progress.py
  *
- * data keys: lats (array), lons (array), cur_idx (int)
+ * data keys: lats (array), lons (array), cur_idx (int); optional cur_lat/cur_lon
+ *   (and ref_cur_lat/ref_cur_lon): the exact position, between samples
  * theme keys: map_bg_rgba, map_track_outer, map_track_inner, map_driven, map_dot, map_start
  */
 
@@ -30,6 +31,11 @@ function _strokeSmooth(ctx, xs, ys, closed) {
     }
     ctx.lineTo(xs[n - 1], ys[n - 1]);
   }
+}
+
+/** True when both are finite numbers: an exact position given by the caller. */
+function _hasPos(lat, lon) {
+  return Number.isFinite(lat) && Number.isFinite(lon);
 }
 
 const GaugeMap = {
@@ -177,7 +183,8 @@ const GaugeMap = {
 
     // Current position dot
     const idx   = Math.max(0, Math.min(curIdx, n - 1));
-    const pDot  = toScreen(lats[idx], lons[idx]);
+    const pDot  = _hasPos(data.cur_lat, data.cur_lon)
+      ? toScreen(data.cur_lat, data.cur_lon) : toScreen(lats[idx], lons[idx]);
     const dotR  = Math.max(4, w * 0.025);
 
     ctx.beginPath();
@@ -227,8 +234,11 @@ const GaugeMap = {
     }
 
     const safeIdx   = Math.max(0, Math.min(curIdx, lats.length - 1));
-    const centerLat = lats[safeIdx];
-    const centerLon = lons[safeIdx];
+    // Between samples when the caller interpolated (live_data.js), so the
+    // map glides instead of jumping at the logger's rate.
+    const exact     = _hasPos(data.cur_lat, data.cur_lon);
+    const centerLat = exact ? data.cur_lat : lats[safeIdx];
+    const centerLon = exact ? data.cur_lon : lons[safeIdx];
 
     // GPS → local metres
     const LAT_M = 111000;
@@ -352,7 +362,9 @@ const GaugeMap = {
     // Reference position dot (purple, slightly smaller than main dot)
     if (showRef && refLats.length >= 2) {
       const safeRefIdx = Math.max(0, Math.min(refCurIdx, refLats.length - 1));
-      const pRef = toScreen(refLats[safeRefIdx], refLons[safeRefIdx]);
+      const pRef = _hasPos(data.ref_cur_lat, data.ref_cur_lon)
+        ? toScreen(data.ref_cur_lat, data.ref_cur_lon)
+        : toScreen(refLats[safeRefIdx], refLons[safeRefIdx]);
       const refDotR = Math.max(3, w * 0.022);
       ctx.beginPath();
       ctx.arc(pRef.x, pRef.y, refDotR, 0, Math.PI * 2);
@@ -364,7 +376,7 @@ const GaugeMap = {
     }
 
     // Current position dot
-    const pDot = toScreen(lats[safeIdx], lons[safeIdx]);
+    const pDot = toScreen(centerLat, centerLon);
     const dotR = Math.max(4, w * 0.028);
     ctx.beginPath();
     ctx.arc(pDot.x, pDot.y, dotR, 0, Math.PI * 2);
