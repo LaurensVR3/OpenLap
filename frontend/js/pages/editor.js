@@ -11,23 +11,9 @@
  */
 (function () {
   // ── Registry: maps style name → render function ────────────────────────────
+  // The shared table (gauges/registry.js), plus the Video gauge's placeholder.
   const GAUGE_RENDERERS = {
-    'Numeric':    (ctx, d, w, h) => GaugeNumeric.render(ctx, d, w, h),
-    'Info':       (ctx, d, w, h) => GaugeInfo.render(ctx, d, w, h),
-    'Scoreboard': (ctx, d, w, h) => GaugeScoreboard.render(ctx, d, w, h),
-    'Bar':        (ctx, d, w, h) => GaugeBar.render(ctx, d, w, h),
-    'Line':       (ctx, d, w, h) => GaugeLine.render(ctx, d, w, h),
-    'Delta':      (ctx, d, w, h) => GaugeDelta.render(ctx, d, w, h),
-    'Compare':    (ctx, d, w, h) => GaugeCompare.render(ctx, d, w, h),
-    'Multi-Line': (ctx, d, w, h) => GaugeMultiline.render(ctx, d, w, h),
-    'Splits':     (ctx, d, w, h) => GaugeSplits.render(ctx, d, w, h),
-    'Sector Bar': (ctx, d, w, h) => GaugeSectorBar.render(ctx, d, w, h),
-    'Dial':       (ctx, d, w, h) => GaugeDial.render(ctx, d, w, h),
-    'G-Meter':    (ctx, d, w, h) => GaugeGmeter.render(ctx, d, w, h),
-    'Lean':       (ctx, d, w, h) => GaugeLean.render(ctx, d, w, h),
-    'Circuit':    (ctx, d, w, h) => GaugeMap.render(ctx, d, w, h),
-    'Zoomed':     (ctx, d, w, h) => GaugeMap.renderZoomed(ctx, d, w, h),
-    'Progress':   (ctx, d, w, h) => GaugeMap.renderProgress(ctx, d, w, h),
+    ...(globalThis.GaugeRenderers || {}),
     // Video gauges show a real <video> over their box (see _syncLayerEls);
     // the canvas underneath only says what will appear there.
     'Video':      (ctx, d, w, h) => {
@@ -41,7 +27,6 @@
       ctx.fillText(d.available ? '' : (d.video_source === 'reference'
         ? 'needs a reference lap with a synced video' : 'choose one in the Data tab'), w / 2, h / 2 + 10);
     },
-    'Image':      (ctx, d, w, h) => GaugeImage.render(ctx, d, w, h),
   };
 
   // ── Gauge types (mirrors gauge_channels.GAUGE_TYPES) ────────────────────────

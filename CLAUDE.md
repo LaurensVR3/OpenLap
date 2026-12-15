@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Run the app
 python main.py
 
-# Python tests (782 passing)
+# Python tests (789 passing)
 python -m pytest tests/ -q
 python -m pytest tests/test_racebox_data.py -q          # single file
 python -m pytest tests/ -k "test_delta" -q              # single test by name
@@ -53,6 +53,10 @@ Every gauge style exists **twice**:
 | Python/matplotlib plugins | `styles/*.py` | Video export frames |
 
 What each gauge shows from real telemetry at a moment of a lap is built once in JS, `frontend/js/live_data.js` (`LiveData.build`), for both the editor preview and the Analysis player; it interpolates between samples (fractional sample index) so gauges move at the video's frame rate. The export's counterpart is `overlay_worker` / `gauge_channels.py`.
+
+Gauge type → Canvas renderer is one table, `frontend/js/gauges/registry.js` (`GaugeRenderers`), used by the editor, the Analysis player and the Canvas export page; a new gauge type gets its entry there.
+
+**Canvas export (opt-in, `OPENLAP_CANVAS_EXPORT=1`):** `canvas_export.py` draws export frames with the JS renderers in a hidden window of the app (`frontend/js/canvas_export.js` + Web Workers in `canvas_export_worker.js`) instead of matplotlib, fed the same per-frame gauge data dicts (`overlay_worker.frame_gauges`); changed tiles come back run-length encoded over a token-protected local HTTP server. About 2.6× faster on a 2.7K lap; Image gauges still come from Python. A crashed page or worker fails the export at once (`/log?fatal=1`).
 
 When adding or changing a gauge style, **both** must be updated to stay in sync. `base.js` and `overlay_utils.py` / `overlay_themes.py` define the shared drawing primitives and theme tokens — keep them consistent. `tests/test_preview_export_parity.py` fails if a style plugin lacks an editor entry or JS renderer, or if `live_data.js`'s channel table or history window (`HISTORY_WINDOW_S`, 4 s resampled to `HISTORY_POINTS`) drifts from `gauge_channels.py`. The `Video` gauge type has no style plugin: FFmpeg overlays a second recording into its box (`video_layers.py`).
 

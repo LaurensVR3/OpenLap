@@ -708,23 +708,5 @@ class OverlayPlayer {
   }
 }
 
-/** Gauge type -> Canvas renderer, as in the Overlay editor. */
-OverlayPlayer.RENDERERS = {
-  'Numeric':    (c, d, w, h) => GaugeNumeric.render(c, d, w, h),
-  'Info':       (c, d, w, h) => GaugeInfo.render(c, d, w, h),
-  'Scoreboard': (c, d, w, h) => GaugeScoreboard.render(c, d, w, h),
-  'Bar':        (c, d, w, h) => GaugeBar.render(c, d, w, h),
-  'Line':       (c, d, w, h) => GaugeLine.render(c, d, w, h),
-  'Delta':      (c, d, w, h) => GaugeDelta.render(c, d, w, h),
-  'Compare':    (c, d, w, h) => GaugeCompare.render(c, d, w, h),
-  'Multi-Line': (c, d, w, h) => GaugeMultiline.render(c, d, w, h),
-  'Splits':     (c, d, w, h) => GaugeSplits.render(c, d, w, h),
-  'Sector Bar': (c, d, w, h) => GaugeSectorBar.render(c, d, w, h),
-  'Dial':       (c, d, w, h) => GaugeDial.render(c, d, w, h),
-  'G-Meter':    (c, d, w, h) => GaugeGmeter.render(c, d, w, h),
-  'Lean':       (c, d, w, h) => GaugeLean.render(c, d, w, h),
-  'Circuit':    (c, d, w, h) => GaugeMap.render(c, d, w, h),
-  'Zoomed':     (c, d, w, h) => GaugeMap.renderZoomed(c, d, w, h),
-  'Progress':   (c, d, w, h) => GaugeMap.renderProgress(c, d, w, h),
-  'Image':      (c, d, w, h) => GaugeImage.render(c, d, w, h),
-};
+/** Gauge type -> Canvas renderer: the shared table (gauges/registry.js). */
+Object.defineProperty(OverlayPlayer, 'RENDERERS', { get: () => globalThis.GaugeRenderers || {} });

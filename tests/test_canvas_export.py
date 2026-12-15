@@ -168,3 +168,21 @@ def test_only_the_gauge_scripts_are_served(renderer):
     for path in ('/js/../../webview_api.py', '/js/pages/editor.js', '/js/gauges/image.js'):
         with pytest.raises(urllib.error.HTTPError):
             urllib.request.urlopen(f'http://127.0.0.1:{port}{path}', timeout=5)
+
+
+def test_a_crashed_page_fails_the_export_at_once(renderer):
+    """A worker or the page crashing reports itself; the export fails with
+    that message instead of waiting two minutes for frames."""
+    import time
+    ctx, _ = _ctx()
+    renderer.start_job(ctx)
+    renderer.pages and setattr(renderer.pages[0], 'stop', True)   # nobody draws
+    b = renderer.submit([_frame(1.0)])
+    port = renderer._server.server_address[1]
+    req = urllib.request.Request(f'http://127.0.0.1:{port}/log?t={renderer._token}&fatal=1',
+                                 data=b'worker error: out of memory', method='POST')
+    urllib.request.urlopen(req, timeout=5).read()
+    t0 = time.monotonic()
+    with pytest.raises(canvas_export.CanvasRenderError, match='out of memory'):
+        list(b.get(timeout=60))
+    assert time.monotonic() - t0 < 5

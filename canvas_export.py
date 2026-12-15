@@ -51,7 +51,7 @@ _FRONTEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frontend')
 # Every gauge renderer except image.js (Image gauges are drawn in Python).
 GAUGE_SCRIPTS = ['base.js', 'numeric.js', 'info.js', 'scoreboard.js', 'bar.js', 'line.js',
                  'delta.js', 'compare.js', 'multiline.js', 'splits.js', 'sector_bar.js',
-                 'dial.js', 'gmeter.js', 'lean.js', 'map.js']
+                 'dial.js', 'gmeter.js', 'lean.js', 'map.js', 'registry.js']
 _SCRIPTS = {f'gauges/{s}' for s in GAUGE_SCRIPTS} | {'canvas_export.js', 'canvas_export_worker.js'}
 
 _PAGE = """<!DOCTYPE html>
@@ -89,6 +89,7 @@ class _Batch:
         self.left = n
         self.done = threading.Event()
         self.renderer = renderer
+        self.error: Optional[str] = None            # the page failed: no frames will come
 
     def get(self, timeout: float = 120.0):
         """Each frame's atlas as raw RGBA, in order, as a generator: write
@@ -98,6 +99,8 @@ class _Batch:
         if not self.done.wait(timeout):
             raise CanvasRenderError('The export page stopped drawing frames '
                                     f'({self.left} of batch {self.seq} never arrived).')
+        if self.error:
+            raise CanvasRenderError(f'The export page failed: {self.error}')
         return (self.renderer._apply(body) for body in self.results)
 
 
@@ -270,6 +273,18 @@ class CanvasRenderer:
                 self._job = None
             return msg
 
+    def _fail(self, message: str):
+        """The page reported a failure it cannot recover from (a worker or
+        the page itself crashed): fail every waiting batch now, instead of
+        after get()'s timeout."""
+        logger.error('canvas export page failed: %s', message)
+        with self._lock:
+            for b in list(self._pending.values()):
+                b.error = message
+                b.done.set()
+            self._pending.clear()
+            self._queue.clear()
+
     def _frame_result(self, seq: int, k: int, data: bytes):
         try:
             data = self._decode(data)
@@ -335,7 +350,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self.renderer._frame_result(int(q['seq'][0]), int(q['k'][0]), body)
             return self._send(200, b'{}')
         if u.path == '/log':
-            logger.warning('canvas export page: %s', body.decode(errors='replace')[:2000])
+            text = body.decode(errors='replace')[:2000]
+            if q.get('fatal', ['0'])[0] == '1':
+                self.renderer._fail(text)
+            else:
+                logger.warning('canvas export page: %s', text)
             return self._send(200, b'{}')
         self._send(404, b'{}')
 

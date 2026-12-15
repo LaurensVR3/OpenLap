@@ -12,24 +12,7 @@
 let tiles = {};     // gauge idx → {w, h, ctx, rle}
 let statics = {};   // gauge idx → {type, d}
 
-const RENDERERS = {
-  'Numeric':    (c, d, w, h) => GaugeNumeric.render(c, d, w, h),
-  'Info':       (c, d, w, h) => GaugeInfo.render(c, d, w, h),
-  'Scoreboard': (c, d, w, h) => GaugeScoreboard.render(c, d, w, h),
-  'Bar':        (c, d, w, h) => GaugeBar.render(c, d, w, h),
-  'Line':       (c, d, w, h) => GaugeLine.render(c, d, w, h),
-  'Delta':      (c, d, w, h) => GaugeDelta.render(c, d, w, h),
-  'Compare':    (c, d, w, h) => GaugeCompare.render(c, d, w, h),
-  'Multi-Line': (c, d, w, h) => GaugeMultiline.render(c, d, w, h),
-  'Splits':     (c, d, w, h) => GaugeSplits.render(c, d, w, h),
-  'Sector Bar': (c, d, w, h) => GaugeSectorBar.render(c, d, w, h),
-  'Dial':       (c, d, w, h) => GaugeDial.render(c, d, w, h),
-  'G-Meter':    (c, d, w, h) => GaugeGmeter.render(c, d, w, h),
-  'Lean':       (c, d, w, h) => GaugeLean.render(c, d, w, h),
-  'Circuit':    (c, d, w, h) => GaugeMap.render(c, d, w, h),
-  'Zoomed':     (c, d, w, h) => GaugeMap.renderZoomed(c, d, w, h),
-  'Progress':   (c, d, w, h) => GaugeMap.renderProgress(c, d, w, h),
-};
+// Gauge type -> renderer: gauges/registry.js, loaded with the gauge scripts.
 
 /** Runs of identical pixels: [count, rgba, count, rgba, ...] (rgba as the
  *  4 bytes read little-endian). Returns the number of words used. */
@@ -56,7 +39,7 @@ function drawFrame(gauges) {
     let a = performance.now();
     t.ctx.clearRect(0, 0, t.w, t.h);
     try {
-      RENDERERS[s.type]?.(t.ctx, d, t.w, t.h);
+      GaugeRenderers[s.type]?.(t.ctx, d, t.w, t.h);
     } catch (e) {
       postMessage({ error: `${s.type}: ${e && e.stack || e}` });
     }

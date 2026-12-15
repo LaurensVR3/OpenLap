@@ -16,8 +16,10 @@
   const N = parseInt(params.get('workers')) ||
             Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 2));
 
-  function report(msg) {
-    fetch(`/log?t=${TOKEN}`, { method: 'POST', body: String(msg) }).catch(() => {});
+  /** Log *msg* in the app's log; *fatal*: frames will stop coming, so the
+   *  export fails now rather than after its wait for them runs out. */
+  function report(msg, fatal = false) {
+    fetch(`/log?t=${TOKEN}${fatal ? '&fatal=1' : ''}`, { method: 'POST', body: String(msg) }).catch(() => {});
   }
 
   const stats = { draw: 0, read: 0, encode: 0, bytes: 0, frames: 0 };
@@ -33,7 +35,7 @@
       fetch(`/frame?t=${TOKEN}&seq=${m.seq}&k=${m.k}`, { method: 'POST', body: m.buf })
         .catch(err => report(`post failed: ${err}`));
     };
-    w.onerror = e => report(`worker error: ${e.message}`);
+    w.onerror = e => report(`worker error: ${e.message}`, true);
     workers.push(w);
   }
   let next = 0;
@@ -67,6 +69,6 @@
     }
   }
 
-  window.addEventListener('error', e => report(`page error: ${e.message}`));
+  window.addEventListener('error', e => report(`page error: ${e.message}`, true));
   loop();
 })();
