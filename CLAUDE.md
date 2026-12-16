@@ -69,7 +69,7 @@ Laps are always cut by `data_model.build_laps`: contiguous runs of the lap colum
 
 `AppConfig` dataclass persisted to `~/.openlap/config.json`. Overlay layout is nested as `OverlayLayout` (with `gauges: List[dict]`). Named presets live in `AppConfig.presets` (name → serialized `OverlayLayout` dict). On load, if `active_preset` is set the overlay is always rebuilt from the preset — unsaved edits to the live layout are discarded on restart.
 
-Sync offsets are stored in `offsets` (csv_path → float), `offset_sources` (csv_path → `'user'`|`'auto'`), `auto_sync_failed` (tried, confidence too low) and `offset_review` (user offsets whose video changed on rescan). GoPro sessions are on the camera's own clock: offset 0, source `'camera'`.
+Settings are keyed by absolute path; after each scan `path_relocation.relocate_config` re-keys those whose file moved (matched by unique file name), so a moved or renamed data or video folder keeps them. Sync offsets are stored in `offsets` (csv_path → float), `offset_sources` (csv_path → `'user'`|`'auto'`), `auto_sync_failed` (tried, confidence too low) and `offset_review` (user offsets whose video changed on rescan). GoPro sessions are on the camera's own clock: offset 0, source `'camera'`.
 
 ### Auto-sync pipeline
 

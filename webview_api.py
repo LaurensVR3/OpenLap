@@ -563,6 +563,14 @@ class WebviewAPI:
                 videos.append(v)
         videos.sort(key=lambda v: v.sort_key)
 
+        # Files the settings name that moved (a renamed or moved data or
+        # video folder): their offsets, notes, assigned videos... follow them.
+        from path_relocation import relocate_config
+        with self._config_lock:
+            moved = relocate_config(self._config, csv_paths, [v.path for v in videos])
+            if moved:
+                self._config.save()
+
         # Register every scanned video path with the video server's known-path
         # allowlist (see _is_known_video_path) so it's servable over HTTP.
         for v in videos:
@@ -633,11 +641,11 @@ class WebviewAPI:
                 'best':            None,
             })
 
-        self._migrate_offsets(result, {v.path: v.duration for v in videos})
+        self._migrate_offsets(result, {v.path: v.duration for v in videos}, moved)
         logger.info('scan_all_sessions: %s → %d sessions', folders, len(result))
         return result
 
-    def _migrate_offsets(self, result: list, durations: dict) -> None:
+    def _migrate_offsets(self, result: list, durations: dict, moved: dict = None) -> None:
         """Keep sync offsets valid when a rescan matches a session to
         different video than before.
 
@@ -652,8 +660,17 @@ class WebviewAPI:
             ("check" in the Data tab) until the user confirms it again.
         """
         from app_config import load_scan_cache
-        previous = {s.get('csv_path'): s.get('video_paths') or []
+        from path_relocation import match_moved
+        moved = moved or {}
+        previous = {moved.get(s.get('csv_path'), s.get('csv_path')): s.get('video_paths') or []
                     for s in load_scan_cache().get('sessions', [])}
+        # A moved video folder is the same clips: follow them by name rather
+        # than take the new paths for different video.
+        before = {p for v in previous.values() for p in v}
+        gone = [p for p in before if p not in durations and not os.path.exists(p)]
+        if gone:
+            vmap = match_moved(gone, [p for p in durations if p not in before])
+            previous = {k: [vmap.get(p, p) for p in v] for k, v in previous.items()}
         changed = False
         with self._config_lock:
             for r in result:
