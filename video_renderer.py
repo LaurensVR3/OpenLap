@@ -739,7 +739,8 @@ def build_ffmpeg_cmd(sources: List[Tuple[str, float]], n_frames: int,
             vin = f'[{first}:v]'
         x, y, w, h = layer['rect']
         w, h = max(2, w // 2 * 2), max(2, h // 2 * 2)
-        parts.append(f'{vin}setpts=PTS-STARTPTS+{layer["delay"]:.6f}/TB,'
+        tm = f'{layer["tonemap"]},' if layer.get('tonemap') else ''
+        parts.append(f'{vin}{tm}setpts=PTS-STARTPTS+{layer["delay"]:.6f}/TB,'
                      f'scale={w}:{h}:force_original_aspect_ratio=decrease,'
                      f'pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black[lp{li}]')
         parts.append(f'{base}[lp{li}]overlay={x}:{y}:eof_action=pass[lb{li}]')
@@ -1073,7 +1074,8 @@ def _layer_inputs(video_layers, layout, vw, vh, vid_start, dur_s, log) -> List[d
         if g is None:
             continue
         try:
-            durs = [probe_video(c).duration for c in layer['clips']]
+            infos = [probe_video(c) for c in layer['clips']]
+            durs = [i.duration for i in infos]
         except Exception as e:
             log(f"  Second video unavailable ({e}) — skipped.")
             continue
@@ -1085,7 +1087,9 @@ def _layer_inputs(video_layers, layout, vw, vh, vid_start, dur_s, log) -> List[d
         srcs = clip_sources(layer['clips'], durs, max(0.0, start), end)
         if not srcs:
             continue
-        out.append({'sources': srcs, 'delay': max(0.0, -start), 'rect': gauge_rect(g, vw, vh)})
+        tonemap = hdr_to_sdr_filter() if infos[0].is_hdr else ''
+        out.append({'sources': srcs, 'delay': max(0.0, -start), 'rect': gauge_rect(g, vw, vh),
+                    'tonemap': tonemap})
     return out
 
 

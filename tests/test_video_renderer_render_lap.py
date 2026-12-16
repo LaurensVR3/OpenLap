@@ -385,6 +385,17 @@ class TestSecondVideo:
         assert px(1.5, 40, 40)[2] > 150            # outside the box: the main video
 
 
+def test_an_hdr_second_video_is_tone_mapped_too():
+    from video_renderer import build_ffmpeg_cmd, _HDR_TO_SDR
+    from fractions import Fraction
+    layer = {'sources': [('cam2.mov', 0.0)], 'delay': 0.0, 'rect': (0, 0, 100, 100),
+             'tonemap': _HDR_TO_SDR}
+    cmd = build_ffmpeg_cmd([('main.mp4', 0.0)], 30, Fraction(30), 320, 240, None, 'libx264',
+                           23, 'out.mp4', False, layers=[layer])
+    graph = cmd[cmd.index('-filter_complex') + 1]
+    assert f'[1:v]{_HDR_TO_SDR},setpts' in graph
+
+
 def test_layer_offsets_line_both_laps_up_from_their_start():
     """Reference lap video: both laps play from their own line crossing."""
     from datetime import datetime, timezone
