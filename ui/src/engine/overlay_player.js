@@ -36,11 +36,12 @@ export class OverlayPlayer {
   static RATES = [0.25, 0.5, 1, 2, 4];
   static maxDpr = 4;   // gauge canvases' pixel density cap
 
-  constructor(root, { onFrame = null, onLap = null, controls = true } = {}) {
+  constructor(root, { onFrame = null, onLap = null, onState = null, controls = true } = {}) {
     this.root    = root;
     this.controls = controls;   // false: no control bar (a player another one drives)
     this.onFrame = onFrame;   // ({T, sessT, lapIdx, lapT, idx, lap}) per drawn frame
     this.onLap   = onLap;     // (lapIdx) when the lap shown changes
+    this.onState = onState;   // () when playing, rate, sound or gauges change (custom controls)
     this.clips   = [];
     this.duration = 0;
     this.offset  = 0;
@@ -390,6 +391,7 @@ export class OverlayPlayer {
     this.videos.forEach(v => { v.playbackRate = r; });
     const sel = this.root.querySelector('.op-rate');
     if (sel && parseFloat(sel.value) !== r) sel.value = String(r);
+    this.onState?.();
   }
 
   toggleMute() {
@@ -403,6 +405,7 @@ export class OverlayPlayer {
     this.gaugeLayer.classList.toggle('hidden', !on);
     this.root.querySelector('.op-ovl')?.classList.toggle('op-on', on);
     this._draw();
+    this.onState?.();
   }
 
   toggleFullscreen() {
@@ -681,6 +684,7 @@ export class OverlayPlayer {
   _updateButtons() {
     this._ui.play.textContent = this.isPlaying() ? '❚❚' : '▶';
     this._ui.mute.textContent = this._muted ? '🔇' : '🔊';
+    this.onState?.();
   }
 
   _updateTime(T, k, lapT) {

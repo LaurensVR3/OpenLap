@@ -1,0 +1,34 @@
+/* The overlay player's own elements (engine/overlay_player.js builds them).
+   OpenLap 2.0 draws the controls itself, so its bar stays hidden. */
+.op-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+}
+.op-viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.op-stage { position: absolute; }
+.op-video {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: fill; background: #000;
+}
+.op-video.op-standby { visibility: hidden; }
+.op-layer { position: absolute; object-fit: contain; background: #000; pointer-events: none; }
+.op-gauges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.op-gauges.hidden, .op-msg.hidden, .op-label.hidden { display: none; }
+.op-msg {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  max-width: 80%; text-align: center;
+  color: rgb(255 255 255 / 0.8); font-size: 13px; background: rgb(0 0 0 / 0.6);
+  padding: 8px 14px; border-radius: var(--radius-md);
+}
+.op-bar { display: none; }
+.op-aside { position: absolute; }
+.op-label {
+  position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px);
+  font-size: 11px; font-weight: 600; color: #fff; background: rgb(0 0 0 / 0.55);
+  padding: 4px 8px; border-radius: var(--radius-sm); pointer-events: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}

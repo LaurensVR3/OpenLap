@@ -328,7 +328,7 @@ function Overview({ s }: { s: LibrarySession }) {
   );
 }
 
-function Notes({ csv }: { csv: string }) {
+export function Notes({ csv }: { csv: string }) {
   const { t } = useTranslation();
   const config = useConfig().data;
   const saved = config?.session_notes?.[csv] ?? '';

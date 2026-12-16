@@ -11,6 +11,7 @@
  */
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./player.css";
 
 @custom-variant dark (&:is(.dark *));
 

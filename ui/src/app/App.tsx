@@ -1,11 +1,12 @@
 import { lazy, Suspense } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { ChartSpline, Clapperboard, Settings } from 'lucide-react';
+import { Clapperboard, Settings } from 'lucide-react';
 import { queryClient } from '@/backend/queries';
 import { AppShell } from '@/components/shell/AppShell';
 import { PlaceholderPage } from '@/features/placeholder';
 import { DataPage } from '@/features/data/DataPage';
+import { TelemetryPage } from '@/features/telemetry/TelemetryPage';
 
 const DesignGallery = lazy(() =>
   import('@/features/design/DesignGallery').then(m => ({ default: m.DesignGallery })),
@@ -19,7 +20,7 @@ export function App() {
           <Route element={<AppShell />}>
             <Route index element={<Navigate to="/data" replace />} />
             <Route path="/data/*" element={<DataPage />} />
-            <Route path="/telemetry/*" element={<PlaceholderPage page="telemetry" icon={ChartSpline} />} />
+            <Route path="/telemetry/*" element={<TelemetryPage />} />
             <Route path="/video/*" element={<PlaceholderPage page="video" icon={Clapperboard} />} />
             <Route path="/settings/*" element={<PlaceholderPage page="settings" icon={Settings} />} />
             {import.meta.env.DEV && (

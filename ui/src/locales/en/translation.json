@@ -133,7 +133,19 @@
   },
   "player": {
     "play": "Play",
-    "pause": "Pause"
+    "pause": "Pause",
+    "playKey": "Play (Space)",
+    "pauseKey": "Pause (Space)",
+    "prevLap": "Previous lap ([)",
+    "nextLap": "Next lap (])",
+    "frameBack": "Back one frame (Shift+←)",
+    "frameFwd": "Forward one frame (Shift+→)",
+    "seek": "Click or drag to seek",
+    "rate": "Playback speed",
+    "mute": "Sound on/off (M)",
+    "gauges": "Gauges on/off (O)",
+    "refVideo": "Reference lap's video beside this one (R)",
+    "fullscreen": "Full screen (F)"
   },
   "activity": {
     "scanning": "Scanning your folders…",
@@ -248,7 +260,13 @@
     "out": "Out",
     "in": "In",
     "best": "Best",
-    "queue": "Add this lap to the export queue"
+    "queue": "Add this lap to the export queue",
+    "outlap": "Outlap",
+    "inlap": "Inlap",
+    "lapN": "Lap {{n}}",
+    "lap": "Lap",
+    "time": "Time",
+    "gap": "Gap"
   },
   "lines": {
     "noGps": "This session has no GPS positions.",
@@ -324,5 +342,66 @@
     "action": "Convert",
     "done": "Converted",
     "failed": "Conversion failed: {{error}}"
+  },
+  "telemetry": {
+    "session": "Session",
+    "pickSession": "Choose a session",
+    "reference": "Reference lap",
+    "vs": "vs",
+    "overlay": "Overlay",
+    "currentOverlay": "Current overlay",
+    "ref": {
+      "none": "No reference",
+      "session_best": "Best lap of this session",
+      "session_best_so_far": "Best lap so far",
+      "personal_best": "Personal best at this track",
+      "day_best": "Best lap of the day",
+      "manual": "A lap I choose…"
+    },
+    "refManualLabel": "Lap {{lap}} ({{time}}{{when}})",
+    "refVideoLabel": "Reference · Lap {{lap}} · {{time}}{{when}}",
+    "refShort": "ref",
+    "refMsg": {
+      "choose": "Choose a reference lap to watch it here.",
+      "noLap": "No reference lap for this lap.",
+      "noVideo": "The reference lap has no video.",
+      "at1x": "The reference video plays at 1× and slower."
+    },
+    "noRefFor": "no reference ({{why}})",
+    "outsideLaps": "Outside the laps.",
+    "loadingLap": "Loading lap…",
+    "addChannel": "Channel",
+    "legendGain": "green gaining · red losing",
+    "legendSpeed": "blue slow · red fast",
+    "mapColour": "Colour the lap by",
+    "map": {
+      "auto": "Auto",
+      "speed": "Speed",
+      "delta": "Gain/loss"
+    },
+    "compareWithLap": "Compare every lap with this one",
+    "theoretical": "Theoretical",
+    "theoreticalHint": "The best time of each sector, added up",
+    "theoreticalAuto": "The best time of each sector, added up (sectors at thirds of the best lap: set your own sector lines in Data Management)",
+    "noCorners": "No corners found (no GPS track, or no laps).",
+    "corner": "Corner",
+    "thisLap": "This lap",
+    "bestMin": "Best",
+    "cornerHint": "Minimum speed through the corner ({{unit}}); click to watch it",
+    "pickRefTitle": "Compare with a lap",
+    "pickRefHint": "Any lap of any session at this track.",
+    "findingSessions": "Finding sessions at this track…",
+    "noSessionsAtTrack": "No sessions found at this track.",
+    "thisSession": "This session",
+    "noTimedLaps": "No timed laps.",
+    "noVideo": "No video for this session: telemetry only.",
+    "notSynced": "Video not synced yet: the gauges may not match the picture.",
+    "syncIt": "Sync it",
+    "noSessions": "No sessions yet",
+    "noSessionsHint": "Add your telemetry folders and scan them in Data Management.",
+    "goData": "Go to Data Management",
+    "tabLaps": "Laps",
+    "tabCorners": "Corners",
+    "theoreticalShort": "Theor."
   }
 }
