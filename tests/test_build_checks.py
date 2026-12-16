@@ -72,8 +72,11 @@ def test_dependency_modules_use_import_names_not_distribution_names():
 
 
 def test_dependency_modules_include_requested_extras():
-    assert 'PyInstaller' not in smoke_test_build.dependency_modules([])
-    assert 'PyInstaller' in smoke_test_build.dependency_modules(['package'])
+    # Without PyInstaller installed (the test job) its name is only guessed
+    # from the requirement, in the requirement's spelling.
+    lower = lambda mods: {m.lower() for m in mods}
+    assert 'pyinstaller' not in lower(smoke_test_build.dependency_modules([]))
+    assert 'pyinstaller' in lower(smoke_test_build.dependency_modules(['package']))
 
 
 # ── check_build_deps extras ────────────────────────────────────────────────────
