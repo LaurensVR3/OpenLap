@@ -60,10 +60,38 @@ class VideoInfo:
     has_audio: bool = False
     color_space: str = ''
     color_range: str = ''   # 'tv' (limited) or 'pc' (full), as ffprobe reports it
+    color_transfer: str = ''
+
+    @property
+    def is_hdr(self) -> bool:
+        """PQ (HDR10, Dolby Vision base) or HLG footage."""
+        return self.color_transfer in HDR_TRANSFERS
 
     @property
     def total_frames(self) -> int:
         return int(math.floor(self.duration * float(self.fps) + 1e-6))
+
+
+HDR_TRANSFERS = ('smpte2084', 'arib-std-b67')
+
+# HDR footage tone-mapped to SDR BT.709 before the gauges go on: without it
+# the PQ/HLG picture was re-encoded as if it were SDR (washed out, wrong
+# colours, gauges dim beside it) and the output carried no HDR signalling.
+_HDR_TO_SDR = ('zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,'
+               'tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p')
+_zscale_ok: Optional[bool] = None
+
+
+def hdr_to_sdr_filter() -> str:
+    """The tone-mapping chain, or '' when this FFmpeg lacks zscale (zimg)."""
+    global _zscale_ok
+    if _zscale_ok is None:
+        try:
+            r = _run([ffmpeg_path(), '-hide_banner', '-filters'], text=True, timeout=30)
+            _zscale_ok = ' zscale ' in (r.stdout or '') and ' tonemap ' in (r.stdout or '')
+        except Exception:
+            _zscale_ok = False
+    return _HDR_TO_SDR if _zscale_ok else ''
 
 
 def _parse_rate(s: str) -> Optional[Fraction]:
@@ -108,7 +136,8 @@ def probe_video(path: str) -> VideoInfo:
                      codec=v.get('codec_name', ''),
                      has_audio=any(s.get('codec_type') == 'audio' for s in streams),
                      color_space=v.get('color_space', '') or '',
-                     color_range=v.get('color_range', '') or '')
+                     color_range=v.get('color_range', '') or '',
+                     color_transfer=v.get('color_transfer', '') or '')
 
 
 def _clips_concatenable(infos: List[VideoInfo]) -> bool:
@@ -626,7 +655,8 @@ def build_ffmpeg_cmd(sources: List[Tuple[str, float]], n_frames: int,
                      overlay, encoder: str, crf: int, out_path: str,
                      overlay_only: bool, color_matrix: str = 'bt709',
                      bitrate_kbps: int = 0, color_range: str = 'tv',
-                     audio: bool = True, layers: Optional[List[dict]] = None) -> List[str]:
+                     audio: bool = True, layers: Optional[List[dict]] = None,
+                     tonemap: str = '') -> List[str]:
     """The single FFmpeg command for one export.
 
     sources: the clips the export window covers, in order, as (path, seek);
@@ -641,8 +671,9 @@ def build_ffmpeg_cmd(sources: List[Tuple[str, float]], n_frames: int,
     that is cropped back into tiles and overlaid in layout order — onto the
     source video, or for an overlay-only export onto a transparent frame
     (FFmpeg's overlay composites alpha when the base has it). *overlay* is
-    None when no gauge is drawn. Output goes to *out_path*
-    as-is; the caller renames it into place once FFmpeg succeeds.
+    None when no gauge is drawn. *tonemap*: a filter chain applied to the
+    source first (hdr_to_sdr_filter, for HDR footage). Output goes to
+    *out_path* as-is; the caller renames it into place once FFmpeg succeeds.
     """
     fps_s = f'{fps.numerator}/{fps.denominator}'
     dur_s = n_frames / float(fps)
@@ -682,6 +713,9 @@ def build_ffmpeg_cmd(sources: List[Tuple[str, float]], n_frames: int,
         base = '[base]'
     else:
         base = '[0:v]'
+    if tonemap:
+        parts.append(f'{base}{tonemap}[sdr]')
+        base = '[sdr]'
     even = 'scale=trunc(iw/2)*2:trunc(ih/2)*2'
     next_input = n
     if overlay:
@@ -929,11 +963,19 @@ def _render(info, clips, clip_durations, out_path, session, job, sync_offset, en
                                                    n_frames / fps_f, log)
     ext = os.path.splitext(out_path)[1] or ('.mov' if overlay_only else '.mp4')
     part_path = os.path.splitext(out_path)[0] + '.part' + ext
+    tonemap = ''
+    if info and info.is_hdr and sources:
+        tonemap = hdr_to_sdr_filter()
+        log(f"  HDR footage ({info.color_transfer}): "
+            + ("tone-mapped to SDR (BT.709)" if tonemap else
+               "this FFmpeg has no zscale filter, so it is exported without tone mapping "
+               "and will look washed out"))
     cmd = build_ffmpeg_cmd(sources, n_frames, fps, vw, vh, overlay,
                            encoder, crf, part_path, overlay_only,
                            _color_matrix(info), bitrate_kbps,
-                           info.color_range if info else 'tv',
-                           audio=bool(info and info.has_audio), layers=layers)
+                           'tv' if tonemap else (info.color_range if info else 'tv'),
+                           audio=bool(info and info.has_audio), layers=layers,
+                           tonemap=tonemap)
     output_size = None
     if output_height and int(output_height) != vh:
         output_size = (round(vw * int(output_height) / vh), int(output_height))

@@ -315,6 +315,33 @@ class TestRealExport:
         assert pixel(0.5)[2] > 150        # still clip a (blue) half a second in
         assert pixel(1.5)[0] > 150        # clip b (red) after the boundary at 1.0 s
 
+    def test_hdr_footage_is_tone_mapped_to_sdr(self, tmp_path):
+        """A PQ (HDR10) clip comes out as tagged SDR BT.709 with its picture
+        tone-mapped, not re-encoded as if it were SDR (washed out)."""
+        from video_renderer import hdr_to_sdr_filter, probe_video
+        if not hdr_to_sdr_filter():
+            pytest.skip('FFmpeg without zscale')
+        clip = tmp_path / 'hdr.mov'
+        # A grey PQ picture: code value 0x94 (~0.58) is ~200 nits, twice SDR
+        # white. Read as SDR, the codes would come out unchanged (grey 148);
+        # tone mapped, the picture is near white.
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i',
+                        'color=0x949494:s=320x240:r=30:d=4',
+                        '-vf', 'format=yuv420p10le', '-c:v', 'libx265', '-x265-params',
+                        'log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc',
+                        '-color_primaries', 'bt2020', '-color_trc', 'smpte2084',
+                        '-colorspace', 'bt2020nc', str(clip)], check=True)
+        assert probe_video(str(clip)).is_hdr
+        logs = []
+        out = self._render_real(tmp_path, [str(clip)], log_cb=logs.append)
+        assert any('tone-mapped to SDR' in m for m in logs)
+        import numpy as np
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', out, '-frames:v', '1',
+                              '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+                             capture_output=True, check=True).stdout
+        frame = np.frombuffer(raw, dtype=np.uint8).reshape(240, 320, 3)
+        assert frame[200, 160].mean() > 0x94 + 25     # not the untouched code values
+
     def test_overlay_only_is_transparent_prores(self, tmp_path):
         clip = tmp_path / 'clip.mov'
         _make_clip(clip, 5)
