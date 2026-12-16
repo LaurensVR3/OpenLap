@@ -66,12 +66,21 @@ jobs:
         run: pyinstaller OpenLap.spec --clean -y
         shell: pwsh
 
-      # Runs the packaged exe's --self-test: imports every OpenLap module,
-      # style plugin and runtime dependency inside the frozen build, and
-      # checks FFmpeg shipped with it. The build step above succeeds even
-      # when a package is missing, so this is what actually catches it.
+      # Runs the packaged exe's --self-test: imports every OpenLap module and
+      # runtime dependency inside the frozen build, checks the export page's
+      # scripts and FFmpeg shipped with it. The build step above succeeds
+      # even when a package is missing, so this is what actually catches it.
       - name: Smoke test packaged build
         run: python scripts/smoke_test_build.py --extra racebox-download -- dist\OpenLap\OpenLap.exe
+        shell: pwsh
+
+      # A real one-second export inside the packaged build: the hidden
+      # export window draws the gauges, the bundled FFmpeg encodes them.
+      # Needs WebView2 on the runner, so it reports without blocking the
+      # release until it has been seen passing there.
+      - name: Export test packaged build
+        continue-on-error: true
+        run: python scripts/smoke_test_build.py --export --extra racebox-download -- dist\OpenLap\OpenLap.exe
         shell: pwsh
 
       - name: Zip release

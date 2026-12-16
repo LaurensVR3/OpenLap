@@ -7,6 +7,7 @@ from the source tree, so nothing here has to be kept in sync by hand:
   * every top-level .py module in the repo (except main.py, the entry point)
   * the import package of every runtime dependency in pyproject.toml, plus
     any optional-dependency groups named with --extra
+  * with --export, a short real export (hidden export window + FFmpeg)
 
 Usage:
   python scripts/smoke_test_build.py [--extra NAME ...] -- LAUNCHER...
@@ -83,6 +84,8 @@ def main() -> int:
     ap.add_argument('--extra', action='append', default=[],
                     help='optional-dependency group to include (repeatable)')
     ap.add_argument('--timeout', type=float, default=300.0)
+    ap.add_argument('--export', action='store_true',
+                    help='also render a short export in the build (needs a display and WebView2)')
     ap.add_argument('launcher', nargs='+', help='command that starts OpenLap')
     args = ap.parse_args()
 
@@ -95,7 +98,8 @@ def main() -> int:
         # directory, not cwd=, so make an existing path absolute first.
         if os.path.isfile(launcher[0]):
             launcher[0] = os.path.abspath(launcher[0])
-        cmd = launcher + ['--self-test', str(report_path)] + modules
+        cmd = (launcher + ['--self-test', str(report_path)]
+               + (['--export'] if args.export else []) + modules)
         proc = subprocess.run(cmd, cwd=ROOT, timeout=args.timeout)
         if not report_path.exists():
             print(f'Self-test wrote no report (exit code {proc.returncode}). '
@@ -111,6 +115,11 @@ def main() -> int:
         print(f'  export page check failed: {page["error"]}')
     for script in page.get('missing', []):
         print(f'  export page script not bundled: frontend/js/{script}')
+    exp = report.get('export')
+    if exp is not None and not exp.get('ok'):
+        print(f'  export: {exp}')
+    elif exp is not None:
+        print(f'  export: ok ({exp.get("bytes", 0)} bytes, gauges drawn)')
     for tool, status in report.get('ffmpeg', {}).items():
         if status != 'ok':
             print(f'  {tool}: {status}')
