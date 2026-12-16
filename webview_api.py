@@ -1038,11 +1038,12 @@ class WebviewAPI:
             if ref is None:
                 return {'ok': False, 'desc': desc}
             dt_state = vr._setup_delta_time(ref, vr.RenderJob('', lap), session)
-            delta, channels = [], {k: [] for k in vr._REF_KEYS}
+            keys = list(dt_state['ref_channels'])          # standard + the logger's own
+            delta, channels = [], {k: [] for k in keys}
             for p in lap.points:
                 d, rp = vr.delta_and_reference_at(dt_state, p.lap, p.lap_elapsed)
                 delta.append(d)
-                for k in vr._REF_KEYS:
+                for k in keys:
                     channels[k].append(rp[k] if rp else 0.0)
             lats, lons = vr.reference_map_track(ref)
             # Which lap it is, so the Analysis page can play its video too

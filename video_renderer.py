@@ -385,6 +385,17 @@ def _setup_delta_time(reference_lap, job, session):
         'alt':          _ref_arr('alt'),
         'gear':         _ref_arr('gear'),
     }
+    # And every other channel the reference lap's logger recorded (water
+    # temperature, throttle, brake pressure, ...): a gauge or trace showing
+    # one compares against the reference too, when both laps have it.
+    for k in sorted({k for p in ref_pts for k in (p.extra or {})}):
+        if k in ref_channels:
+            continue
+        raw = np.array([_num((p.extra or {}).get(k)) for p in ref_pts], dtype=float)[ref_u_idx]
+        ok = np.isfinite(raw)
+        if ok.any():
+            ref_channels[k] = (raw if ok.all() else
+                               np.interp(np.arange(raw.size), np.flatnonzero(ok), raw[ok]))
 
     # Sector splits: at the user's sector lines when the session has them,
     # else at thirds of the reference lap's distance.
@@ -458,6 +469,14 @@ def _user_sectors(lines, lap, reference_lap):
 _REF_KEYS = ('speed', 'gx', 'gy', 'lean', 'rpm', 'exhaust_temp', 'alt', 'gear')
 
 
+def _num(v) -> float:
+    """A channel sample as a float; nan when missing or not a number."""
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return float('nan')
+
+
 def delta_and_reference_at(dt_state: dict, lap_num: int, lap_elapsed: float):
     """(delta seconds, reference sample dict or None) at one point of the lap
     being shown, compared by distance along the lap. Used per video frame by
@@ -485,7 +504,8 @@ def delta_and_reference_at(dt_state: dict, lap_num: int, lap_elapsed: float):
     if ref_dist_u is not None:
         try:
             d_ref = min(cur_d, float(ref_dist_u[-1]))
-            ref = {k: float(np.interp(d_ref, ref_dist_u, dt_state['ref_channels'][k])) for k in _REF_KEYS}
+            ref = {k: float(np.interp(d_ref, ref_dist_u, arr))
+                   for k, arr in dt_state['ref_channels'].items()}
             ref.update(t=0.0, delta_time=0.0)
         except Exception:
             ref = None

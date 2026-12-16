@@ -65,6 +65,19 @@ describe('LiveData', () => {
     expect(LiveData.build('Numeric', 'speed', { points: [] }, null)).toBeNull();
   });
 
+  it("compares a logger's own channel with the reference lap's, when it recorded it", () => {
+    const pts = PTS.map((p, i) => ({ ...p, water_temp: 60 + i }));
+    const ref = { ref: { speed: [1, 2, 3, 4], water_temp: [50, 51, 52, 53] } };
+    const s = { ...state(2), points: pts, ref, extraChannels: [{ key: 'water_temp', label: 'Water' }] };
+    const one = LiveData.build('Line', 'water_temp', s, { type: 'Line', channel: 'water_temp' });
+    expect(one.ref_history_vals).toEqual([50, 51, 52]);
+    const multi = LiveData.build('Multi-Line', '', s, { type: 'Multi-Line', multi_channels: ['water_temp'] });
+    expect(multi.multi_channels[0].ref_values).toEqual([50, 51, 52]);
+    const none = LiveData.build('Line', 'water_temp', { ...s, ref: { ref: { speed: [1, 2, 3, 4] } } },
+                               { type: 'Line', channel: 'water_temp' });
+    expect(none.ref_history_vals).toEqual([]);
+  });
+
   it('converts speed to the display unit', () => {
     const d = LiveData.build('Numeric', 'speed', { ...state(0), speedUnit: 'mph' }, null);
     expect(d.value).toBeCloseTo(62.1371);

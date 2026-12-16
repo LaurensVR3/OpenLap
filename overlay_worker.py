@@ -245,6 +245,9 @@ def _gauge_frame_data(ctx, g, gtype, channel, theme, speed_unit, extra_meta,
             factor = KMH_PER_UNIT.get(speed_unit, 1.0)
             ref_vals = [v * factor for v in ref_vals]
         gd['ref_history_vals'] = ref_vals
+    elif ref_history and channel in ref_history[-1]:
+        # A channel of the logger's own, recorded on the reference lap too.
+        gd['ref_history_vals'] = [p.get(channel, 0.0) for p in ref_history]
     if gtype == 'G-Meter':
         gd['history_gy'] = [p.get('gy', 0.0) for p in history]
         gd['value_gy']   = history[-1].get('gy', 0.0)

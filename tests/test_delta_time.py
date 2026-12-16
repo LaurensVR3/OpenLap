@@ -235,3 +235,37 @@ def test_gauge_delta_in_styles_list():
     # not just delta_time (see gauge_channels.GAUGE_TYPES).
     from gauge_channels import GAUGE_TYPES
     assert GAUGE_TYPES['Delta']['bucket'] == 'single'
+
+
+# ── Reference channels beyond the standard set ───────────────────────────────
+
+def test_reference_carries_the_loggers_own_channels():
+    """Water temperature, throttle, ... recorded on the reference lap are
+    compared too (export gauges and the Analysis traces), not only speed,
+    G, lean, rpm, exhaust temperature, altitude and gear."""
+    from video_renderer import RenderJob, _setup_delta_time, delta_and_reference_at
+    from data_model import Session
+    ref = _straight_lap(n=10, duration=60.0)
+    for i, p in enumerate(ref.points):
+        p.extra = {'water_temp': 50.0 + i, 'throttle': 'n/a' if i == 3 else 10.0 * i}
+    cur = _straight_lap(n=10, duration=60.0)
+    sess = Session.__new__(Session)
+    sess.laps = [cur]
+    st = _setup_delta_time(ref, RenderJob('x', cur), sess)
+    assert {'speed', 'water_temp', 'throttle'} <= set(st['ref_channels'])
+    _, rp = delta_and_reference_at(st, 1, 30.0)
+    assert rp['water_temp'] == pytest.approx(54.5, abs=0.6)     # halfway along the lap
+    assert math.isfinite(rp['throttle'])                         # a gap is filled in
+    _, rp_end = delta_and_reference_at(st, 1, 60.0)
+    assert rp_end['water_temp'] == pytest.approx(59.0, abs=0.01)
+
+
+def test_gauges_show_the_reference_value_of_a_logger_channel():
+    from gauge_channels import build_multi_data
+    hist = [{'t': 0.0, 'water_temp': 60.0}, {'t': 0.1, 'water_temp': 61.0}]
+    ref = [{'t': 0.0, 'water_temp': 58.0}, {'t': 0.0, 'water_temp': 59.0}]
+    d = build_multi_data(['water_temp'], hist, ref)
+    assert d['multi_channels'][0]['ref_values'] == [58.0, 59.0]
+    # A reference lap from a logger without that channel: no trace.
+    d = build_multi_data(['water_temp'], hist, [{'t': 0.0, 'speed': 1.0}])
+    assert d['multi_channels'][0]['ref_values'] == []

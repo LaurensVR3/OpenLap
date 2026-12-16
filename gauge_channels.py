@@ -167,7 +167,8 @@ def build_multi_data(channels_list: list, history: list,
     """
     Build the data dict for a Multi-Line gauge. Channels may be fixed
     (GAUGE_CHANNELS) or dynamic — see gauge_data() for *extra_meta*.
-    Dynamic channels have no reference-lap trace.
+    Dynamic channels have a reference-lap trace when the reference lap's
+    logger recorded them too.
     """
     from units import KMH_PER_UNIT
     entries = []
@@ -185,7 +186,9 @@ def build_multi_data(channels_list: list, history: list,
             lo, hi, symmetric = meta['min'], meta['max'], meta['symmetric']
         else:
             vals = [p.get(ch, 0.0) for p in history] if history else [0.0]
-            ref_vals = []
+            # The reference lap's own value, when its logger recorded the channel.
+            ref_vals = ([p.get(ch, 0.0) for p in ref_history]
+                        if ref_history and ch in ref_history[-1] else [])
             label, unit_out, lo, hi = _extra_channel_meta(ch, extra_meta, vals)
             symmetric = False
         entries.append({

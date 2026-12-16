@@ -225,7 +225,7 @@ const LiveData = (() => {
         const [lo, hi]  = extraRange(extraMeta, histVals, curVal);
         return {
           channel: ch, label: extraMeta?.label || ch, unit: extraMeta?.unit || '',
-          values: histVals, value: curVal, ref_values: [],
+          values: histVals, value: curVal, ref_values: refHist(ch),
           min_val: lo, max_val: hi, symmetric: false, color_idx: ci,
         };
       });
@@ -317,7 +317,7 @@ const LiveData = (() => {
       const [lo, hi]  = extraRange(extraMeta, histVals, curVal);
       return {
         theme, channel,
-        value: curVal, history_vals: histVals, ref_history_vals: [],
+        value: curVal, history_vals: histVals, ref_history_vals: refHist(channel),
         label: extraMeta?.label || channel, unit: extraMeta?.unit || '',
         min_val: lo, max_val: hi, symmetric: false,
         sectors: sectorsAt(s.ref, p.t),
