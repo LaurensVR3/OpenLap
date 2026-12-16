@@ -169,6 +169,9 @@ if __name__ == '__main__':
         sys.exit(ipc_server.serve_stdio())
     if len(sys.argv) > 1 and sys.argv[1] == '--self-test':
         # Build verification, not a user feature — see self_test.py.
+        if os.environ.get('OPENLAP_HOST') == 'stdio':     # run by the Tauri app
+            import ipc_server
+            sys.exit(ipc_server.self_test_stdio(sys.argv[2:]))
         import self_test
         sys.exit(self_test.run(sys.argv[2:]))
     main()

@@ -193,3 +193,21 @@ def _shutdown_windows() -> None:
             __import__(mod).shutdown()
         except Exception:
             logger.debug('%s.shutdown failed', mod, exc_info=True)
+
+
+def self_test_stdio(argv: list) -> int:
+    """`--self-test` started by the app (OPENLAP_HOST=stdio): the build
+    check runs here while the app hosts the windows it opens (the export
+    page). The app exits with the returned code."""
+    import host as host_mod
+    import self_test
+    out = protect_stdout()
+    server = IpcServer(None, sys.stdin.buffer, out)
+    stdio_host = host_mod.StdioHost(server.send)
+    server.on_host_message = stdio_host.on_message
+    host_mod.set_host(stdio_host)
+    threading.Thread(target=server.serve, daemon=True, name='ipc-self-test').start()
+    try:
+        return self_test.run(argv)
+    finally:
+        stdio_host.shutdown()

@@ -4,9 +4,11 @@
   "scripts": {
     "test": "vitest",
     "test:run": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "tauri": "tauri"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@vitest/coverage-v8": "^2.1.0",
     "jsdom": "^25.0.0",
     "vitest": "^2.1.0"

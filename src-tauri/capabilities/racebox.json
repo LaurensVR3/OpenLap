@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "racebox",
+  "description": "racebox.pro in a window the backend opened: it may only report the result of a script the backend ran in it.",
+  "windows": ["host-*"],
+  "remote": { "urls": ["https://www.racebox.pro/*", "https://racebox.pro/*"] },
+  "permissions": ["allow-host-eval-result"]
+}
