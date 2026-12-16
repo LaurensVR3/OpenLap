@@ -15,6 +15,7 @@ Install:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time
@@ -40,6 +41,27 @@ def _sanitize_source_id(raw: str) -> str:
 
 
 # ── Abstract base ─────────────────────────────────────────────────────────────
+
+def edge_path() -> Optional[str]:
+    """Microsoft Edge's executable when installed (every Windows 10/11 has
+    it), else None. Where Playwright's 'msedge' channel looks for it."""
+    roots = [os.environ.get(v) for v in ('PROGRAMFILES(X86)', 'PROGRAMFILES', 'LOCALAPPDATA')]
+    cands = [os.path.join(r, 'Microsoft', 'Edge', 'Application', 'msedge.exe') for r in roots if r]
+    cands.append('/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge')
+    return next((c for c in cands if os.path.isfile(c)), None)
+
+
+def launch_browser(pw, headless: bool):
+    """The browser that logs into racebox.pro: the installed Microsoft Edge
+    when there is one, so the app need not ship or download a Chromium of
+    its own; else Playwright's Chromium (Settings -> install)."""
+    if edge_path():
+        try:
+            return pw.chromium.launch(headless=headless, channel="msedge")
+        except Exception as e:                       # an Edge Playwright cannot drive
+            logging.getLogger(__name__).warning('Microsoft Edge did not start (%s); using Chromium', e)
+    return pw.chromium.launch(headless=headless, channel="chromium")
+
 
 @dataclass
 class RemoteSession:
@@ -184,7 +206,7 @@ class RaceBoxSource(DataSource):
         with sync_playwright() as pw:
             if self.is_authenticated():
                 log("Validating saved login…")
-                browser = pw.chromium.launch(headless=True, channel="chromium")
+                browser = launch_browser(pw, headless=True)
                 ctx = browser.new_context(storage_state=self.auth_file)
                 page = ctx.new_page()
                 try:
@@ -201,7 +223,7 @@ class RaceBoxSource(DataSource):
 
             # Manual login
             log("Opening browser — please log in to racebox.pro…")
-            browser = pw.chromium.launch(headless=False, channel="chromium")
+            browser = launch_browser(pw, headless=False)
             ctx     = browser.new_context()
             page    = ctx.new_page()
             page.goto(RACEBOX_SESSIONS)
@@ -236,7 +258,7 @@ class RaceBoxSource(DataSource):
         sessions: List[RemoteSession] = []
 
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True, channel="chromium")
+            browser = launch_browser(pw, headless=True)
             ctx     = browser.new_context(storage_state=self.auth_file)
             page    = ctx.new_page()
 

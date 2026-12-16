@@ -16,9 +16,7 @@
 # Without it the build still succeeds and everything else works — see the
 # warning printed at build time.
 #
-# macOS note: the .app is self-contained except for Chromium, which cannot be
-# bundled through PyInstaller (it is a nested, signed .app). RaceBox cloud
-# download there falls back to the user's own `playwright install chromium`.
+# RaceBox login uses the installed Microsoft Edge; no browser is bundled.
 
 import json, os, shutil, sys
 from importlib.metadata import version as _pkg_version
@@ -38,73 +36,15 @@ try:
 except ImportError:
     _pw_mod = None
 
-# ── Locate the Chromium browser build matching the installed Playwright ───────
-# The playwright PyPI package only ships the Node.js driver; the actual browser
-# binary is downloaded separately (`playwright install chromium`) into a
-# per-user cache, keyed by a revision number pinned in this package's
-# browsers.json. We bundle that exact revision into the app so end users never
-# need Playwright or a browser installed themselves. racebox_downloader.py
-# launches with channel="chromium" so only this one build (not the separate
-# chromium-headless-shell package) is ever needed, for both headed and headless use.
-#
-# The cache location is platform-specific (this is Playwright's own default):
-#   Windows  %LOCALAPPDATA%\ms-playwright
-#   macOS    ~/Library/Caches/ms-playwright
-#   Linux    ~/.cache/ms-playwright
-def _playwright_cache_root():
-    override = os.environ.get('PLAYWRIGHT_BROWSERS_PATH')
-    if override:
-        return Path(override)
-    if IS_WIN:
-        local = os.environ.get('LOCALAPPDATA')
-        if not local:
-            raise SystemExit('LOCALAPPDATA is not set — cannot locate the Playwright browser cache.')
-        return Path(local) / 'ms-playwright'
-    if IS_MAC:
-        return Path.home() / 'Library' / 'Caches' / 'ms-playwright'
-    return Path(os.environ.get('XDG_CACHE_HOME') or (Path.home() / '.cache')) / 'ms-playwright'
-
-
-def _find_chromium_build():
-    """(revision, build_dir) for the bundled Chromium, or (None, None)."""
-    if _pw_mod is None:
-        return None, None
-
-    browsers_json = Path(_pw_mod.__file__).parent / 'driver' / 'package' / 'browsers.json'
-    revision = None
-    for b in json.loads(browsers_json.read_text())['browsers']:
-        if b['name'] == 'chromium':
-            revision = b['revision']
-            break
-    if revision is None:
-        raise SystemExit("Could not find 'chromium' entry in playwright's browsers.json")
-
-    build_dir = _playwright_cache_root() / f'chromium-{revision}'
-    if not (build_dir / 'INSTALLATION_COMPLETE').is_file():
-        raise SystemExit(
-            f"Chromium revision {revision} (required by the installed "
-            f"playwright=={_pkg_version('playwright')} package) is not installed "
-            f"at {build_dir}.\nRun `playwright install chromium` before building."
-        )
-    return revision, build_dir
-
-
-_CHROMIUM_REVISION, _CHROMIUM_DIR = _find_chromium_build()
-
+# No browser is bundled: RaceBox login drives the installed Microsoft Edge
+# (racebox_downloader.launch_browser), on every Windows 10/11; without Edge,
+# Settings offers Playwright's own one-off Chromium download. Bundling
+# Chromium used to add ~390 MB to every build.
 if _pw_mod is None:
     print('*' * 79)
     print('WARNING: playwright is not installed, so this build will NOT be able to')
     print('         download sessions from the RaceBox cloud. Everything else works.')
     print('         To include it:  pip install "playwright==1.58.0"')
-    print('                         playwright install chromium')
-    print('*' * 79)
-elif IS_MAC:
-    print('*' * 79)
-    print('NOTE: Chromium is not bundled on macOS (see the comment by the datas')
-    print('      entry below). RaceBox cloud download therefore needs Chromium in')
-    print('      the *user\'s* own Playwright cache, i.e. a one-off:')
-    print('          playwright install chromium')
-    print('      Every other feature is fully self-contained.')
     print('*' * 79)
 
 # ── Locate ffmpeg / ffprobe ───────────────────────────────────────────────────
@@ -131,21 +71,6 @@ if _pw_mod is not None:
     # Playwright — bundle the entire package including its Node.js driver
     # so RaceBox cloud download works without any extra installs.
     datas.append((os.path.dirname(_pw_mod.__file__), 'playwright'))
-
-    # ...and the actual Chromium browser binary (driver alone can't launch
-    # anything). Lands at <exe dir>/ms-playwright/chromium-<rev>/ — see
-    # rthooks/pyi_rth_path.py, which points PLAYWRIGHT_BROWSERS_PATH there.
-    #
-    # Not on macOS: PyInstaller ad-hoc re-signs every Mach-O it collects, and
-    # Chromium arrives as a nested .app whose inner executable cannot be signed
-    # on its own ("bundle format unrecognized, invalid, or unsuitable"), which
-    # fails the whole build. Copying it in after the build is not a fix either:
-    # adding files to a signed .app invalidates its signature, and re-signing
-    # over Chromium hits the same wall. So the macOS build ships without it and
-    # rthooks/pyi_rth_path.py leaves PLAYWRIGHT_BROWSERS_PATH alone, which lets
-    # Playwright find the user's own `playwright install chromium`.
-    if not IS_MAC:
-        datas.append((str(_CHROMIUM_DIR), f'ms-playwright/chromium-{_CHROMIUM_REVISION}'))
 
 # AIM / DLL files present in the project root (Windows-only; macOS and Linux
 # read XRK through libxrk, which pip installs as a normal wheel).

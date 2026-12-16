@@ -1927,7 +1927,12 @@ class WebviewAPI:
             os.path.join(local_app, 'ms-playwright'),
         )
         chromium_dirs = _glob.glob(os.path.join(browsers_path, 'chromium*'))
-        return {'playwright': playwright_ok, 'chromium': bool(chromium_dirs)}
+        # The installed Microsoft Edge does the job without any download
+        # (racebox_downloader.launch_browser).
+        from racebox_downloader import edge_path
+        edge = bool(edge_path())
+        return {'playwright': playwright_ok, 'chromium': edge or bool(chromium_dirs),
+                'browser': 'Microsoft Edge' if edge else ('Chromium' if chromium_dirs else '')}
 
     def install_playwright_chromium(self) -> None:
         """Download Chromium for Playwright in the background.

@@ -273,7 +273,8 @@
           if (setupWrap)  setupWrap.classList.remove('hidden');
           if (readyWrap)  readyWrap.classList.add('hidden');
         } else {
-          if (statusEl) statusEl.innerHTML = '<span style="color:var(--ok)">● Login component ready.</span>';
+          if (statusEl) statusEl.innerHTML = '<span style="color:var(--ok)">● Login component ready'
+            + (s.browser ? ` (uses ${s.browser})` : '') + '.</span>';
           if (installRow) installRow.classList.add('hidden');
           if (setupWrap)  setupWrap.classList.remove('hidden');
           if (readyWrap)  readyWrap.classList.remove('hidden');

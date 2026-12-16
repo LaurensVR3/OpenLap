@@ -40,10 +40,6 @@ jobs:
         run: python scripts/check_build_deps.py --extra racebox-download
         shell: pwsh
 
-      - name: Install Playwright Chromium
-        run: playwright install chromium
-        shell: pwsh
-
       - name: Install ffmpeg
         run: |
           choco install ffmpeg -y --no-progress

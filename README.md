@@ -271,8 +271,9 @@ For RaceBox cloud download (optional):
 
 ```bash
 pip install -e ".[racebox-download]"
-playwright install chromium
 ```
+
+It logs in with the installed Microsoft Edge; without Edge, Settings offers a one-off Chromium download.
 
 **Run**
 
@@ -327,12 +328,8 @@ been downloaded rather than built in place is quarantined by Gatekeeper — open
 it once with right-click → **Open**, or clear the flag with
 `xattr -dr com.apple.quarantine OpenLap.app`.
 
-> **One thing is not self-contained on macOS: Chromium.** PyInstaller ad-hoc
-> re-signs every Mach-O binary it collects, and Playwright ships Chromium as a
-> nested, already-signed `.app` whose inner executable cannot be signed on its
-> own — so bundling it fails the build outright. Everything except **RaceBox
-> cloud download** is fully bundled; for that one feature, run
-> `playwright install chromium` once and it will be found in your own cache.
+> **RaceBox cloud download** logs in through Microsoft Edge when it is
+> installed; otherwise Settings offers a one-off Chromium download.
 
 ---
 
