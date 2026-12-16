@@ -205,4 +205,33 @@ describe('Data page — Lap 1 start / sync offset contract', () => {
     expect(container.querySelector('#sync-video')).toBe(video);
     expect(api.saveConfig).not.toHaveBeenCalled();
   });
+
+  test('a chaptered recording plays on one timeline: Mark in the second clip counts from the first', async () => {
+    // Two DJI chapters: lap 3 is in the second one. Times count from the
+    // first clip's start, as the export reads the recording.
+    const clips = [
+      { path: '/video/DJI_0702_001.MP4', start: 0,       duration: 409.376, fps: 29.97 },
+      { path: '/video/DJI_0702_002.MP4', start: 409.376, duration: 300,     fps: 29.97 },
+    ];
+    api.getVideoTimeline.mockResolvedValue({ clips, duration: 709.376 });
+    await selectSessionWithLaps();
+    const video = container.querySelector('#sync-video');
+    makeVideoReady(video);
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await flushAsync();
+
+    const scrub = container.querySelector('#sv-scrub');
+    expect(Number(scrub.max)).toBe(709376);
+    scrub.value = '450000';                 // 450 s: 40.624 s into the second clip
+    scrub.dispatchEvent(new Event('input'));
+    expect(video.src).toContain(encodeURIComponent('DJI_0702_002.MP4'));
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(video.currentTime).toBeCloseTo(40.624, 3);
+
+    container.querySelector('#sv-mark').click();
+    await flushAsync();
+    await flushAsync();
+    const saved = api.saveConfig.mock.calls.at(-1)[0].offsets[CSV];
+    expect(saved).toBeCloseTo(450 - OUTLAP_DUR, 3);
+  });
 });

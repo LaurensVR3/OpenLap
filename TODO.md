@@ -69,7 +69,7 @@ Findings from the full code/feature review (2026-09-25). Roughly in suggested fi
 
 Shortcomings left after the 0.4.0 work, roughly in priority order.
 
-- [ ] **Previews play only a session's first clip** — the Data tab and Overlay editor load `video_paths[0]`, so a lap in a later chapter (after ~409 s on DJI files) shows the wrong video in the preview while the export is right. The Analysis page's `OverlayPlayer` plays every clip; the editor should use it too.
+- [x] **Previews play only a session's first clip** — fixed everywhere: the Analysis player and the Overlay editor play every clip, and the Data tab's alignment video plays the recording on one timeline (`clip_timeline.js`), so any lap can be checked and Mark works in any chapter.
 
 ## In-app playback and telemetry analysis (branch `feature/analysis`)
 

@@ -35,8 +35,16 @@ export function loadState() {
 export function loadPage(relPath) {
   // Shared modules the pages use as globals, as index.html loads them.
   loadLiveData();
+  loadClipTimeline();
   const code = readFileSync(resolve(JS_ROOT, relPath), 'utf8');
   new Function(code)();
+}
+
+/** Load clip_timeline.js and pin ClipTimeline to globalThis. */
+export function loadClipTimeline() {
+  const code = readFileSync(resolve(JS_ROOT, 'clip_timeline.js'), 'utf8');
+  globalThis.ClipTimeline = new Function(`${code}; return ClipTimeline;`)();
+  return globalThis.ClipTimeline;
 }
 
 /**
@@ -199,6 +207,7 @@ export function makeAPI(overrides = {}) {
     getSessionMeta:    vi.fn(async () => ({ track: '', laps: '', best: '', best_secs: null })),
     getVideoServerPort: vi.fn(async () => 0),
     getVideoFps:        vi.fn(async () => 30),
+    getVideoTimeline:   vi.fn(async () => ({ clips: [], duration: 0 })),
     getVideoLayers:     vi.fn(async () => []),
     setSecondCamera:    vi.fn(async () => ({})),
     setSecondCameraOffset: vi.fn(async () => null),

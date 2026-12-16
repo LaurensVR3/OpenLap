@@ -751,7 +751,7 @@ ${renderSecondaryCard(s)}
            step="0.001" value="${esc(offVal)}" placeholder="0.000" title="Current offset (s) — follows video position">
     <span class="sync-mark-val" id="sv-mark-val">${off!=null && !isAuto ? '✓ saved' : ''}</span>
   </div>
-  ${vidPaths.length > 1 ? `<div style="font-size:9px;color:var(--text3);margin-top:4px">+ ${vidPaths.length-1} more clip(s)</div>` : ''}
+  ${vidPaths.length > 1 ? `<div style="font-size:9px;color:var(--text3);margin-top:4px">${vidPaths.length} clips, played end to end</div>` : ''}
   <div class="dr-actions" style="margin-top:6px">
     ${off != null ? `<button class="btn btn-secondary btn-sm" id="sv-unset"
         title="Forget this offset and let auto-sync try again">Unset offset</button>` : ''}
@@ -1153,12 +1153,20 @@ ${renderSecondaryCard(s)}
 
     if (!video) return;
 
-    // Real frame rate from the file (ffprobe) so ±1f steps land on frames;
-    // 30 only until it arrives, or if it cannot be read.
-    let fps = 30;
-    const vidPath = (s.video_paths || [])[0];
-    if (vidPath) {
-      API.getVideoFps(vidPath).then(f => { if (f > 0) fps = f; }).catch(() => {});
+    // The whole recording on one timeline: a session whose camera split it
+    // into chapters can be checked at any lap, not only in the first clip.
+    // Times shown and saved count from the first clip's start, as the
+    // export reads them.
+    const tl = video._tl = new ClipTimeline(video, videoUrl);
+    let fps = 30;      // real rate from the timeline (±1f steps land on frames)
+    if ((s.video_paths || []).length) {
+      API.getVideoTimeline(s.video_paths).then(t => {
+        if (video._tl !== tl || !t?.clips?.length) return;
+        tl.setClips(t.clips);
+        if (t.clips[0].fps > 0) fps = t.clips[0].fps;
+        scrub.max = Math.round(tl.duration * 1000);
+        if (!_sought) seekToLap1();
+      }).catch(() => {});
     }
 
     // outlapDur: elapsed_start of the first timed lap (already cached from loadLaps).
@@ -1198,20 +1206,20 @@ ${renderSecondaryCard(s)}
     let _sought = false; // guard: seek once per wireVideoSync call
 
     function seekToLap1() {
-      if (s.sync_offset == null || !video.duration) return;
+      if (s.sync_offset == null || !tl.duration) return;
       if (!lapsLoaded()) return; // loadLaps() re-renders this pane once laps are in
       const outlapDur = getOutlapDur();
-      const lap1Vid = Math.max(0, Math.min(video.duration, s.sync_offset + outlapDur));
+      const lap1Vid = Math.max(0, Math.min(tl.duration, s.sync_offset + outlapDur));
       _sought = true;
-      if (scrub) scrub.max = Math.round(video.duration * 1000);
-      video.currentTime = lap1Vid;
+      if (scrub) scrub.max = Math.round(tl.duration * 1000);
+      tl.seek(lap1Vid);
       if (scrub) scrub.value = Math.round(lap1Vid * 1000);
       if (timeEl) timeEl.textContent = fmtVTime(lap1Vid);
       if (offInp) offInp.value = lap1Vid.toFixed(3);
     }
 
     video.addEventListener('loadedmetadata', () => {
-      scrub.max = Math.round(video.duration * 1000);
+      scrub.max = Math.round(tl.duration * 1000);
       if (!_sought) seekToLap1();
     });
 
@@ -1230,22 +1238,23 @@ ${renderSecondaryCard(s)}
 
     video.addEventListener('timeupdate', () => {
       if (!video.seeking) {
-        scrub.value = Math.round(video.currentTime * 1000);
-        if (timeEl) timeEl.textContent = fmtVTime(video.currentTime);
-        if (offInp) offInp.value = video.currentTime.toFixed(3);
+        const T = tl.time;
+        scrub.value = Math.round(T * 1000);
+        if (timeEl) timeEl.textContent = fmtVTime(T);
+        if (offInp) offInp.value = T.toFixed(3);
       }
     });
 
     scrub?.addEventListener('input', () => {
       _sought = true; // user is scrubbing; suppress any delayed auto-seek
-      video.currentTime = scrub.value / 1000;
-      if (timeEl) timeEl.textContent = fmtVTime(video.currentTime);
+      tl.seek(scrub.value / 1000);
+      if (timeEl) timeEl.textContent = fmtVTime(scrub.value / 1000);
       if (offInp) offInp.value = (scrub.value / 1000).toFixed(3);
     });
 
     function step(frameDelta) {
       const dt = Math.abs(frameDelta) > 10 ? (frameDelta > 0 ? 1 : -1) : frameDelta / fps;
-      video.currentTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + dt));
+      tl.seek(tl.time + dt);
     }
 
     pane.querySelector('#sv-mm')?.addEventListener('click', () => step(-fps));
@@ -1253,10 +1262,10 @@ ${renderSecondaryCard(s)}
     pane.querySelector('#sv-p')?.addEventListener ('click', () => step(1));
     pane.querySelector('#sv-pp')?.addEventListener('click', () => step(fps));
 
-    // Mark: save (video.currentTime - outlapDur) as sync_offset.
+    // Mark: save (timeline time - outlapDur) as sync_offset.
     // vid_t = sync_offset + lap.elapsed_start works correctly for all laps.
     pane.querySelector('#sv-mark')?.addEventListener('click', async () => {
-      const rawTime   = video.currentTime;
+      const rawTime   = tl.time;
       await ensureLapsLoaded();
       if (!lapsLoaded()) {
         // Without the outlap duration the offset would be wrong by the whole
@@ -1295,17 +1304,18 @@ ${renderSecondaryCard(s)}
   function _seekVideoAfterAutoSync(s, syncOffset) {
     const pane = _container?.querySelector('#data-right');
     const vid  = pane?.querySelector('#sync-video');
-    if (!vid || vid.readyState < 1 || !vid.duration) return;
+    const tl = vid?._tl;
+    if (!vid || !tl || !tl.ready || !tl.duration) return;
     const laps       = _lapDetails[s.csv_path] || [];
     if (!laps.length) return; // outlap unknown yet — loadLaps() re-renders and seeks
     const firstTimed = laps.find(l => !l.is_outlap);
     const outlapDur  = firstTimed?.elapsed_start || 0;
-    const lap1Vid    = Math.max(0, Math.min(vid.duration, syncOffset + outlapDur));
+    const lap1Vid    = Math.max(0, Math.min(tl.duration, syncOffset + outlapDur));
     const scrub  = pane.querySelector('#sv-scrub');
     const timeEl = pane.querySelector('#sv-time');
     const offInp = pane.querySelector('#sv-off-input');
-    if (scrub) scrub.max = Math.round(vid.duration * 1000);
-    vid.currentTime = lap1Vid;
+    if (scrub) scrub.max = Math.round(tl.duration * 1000);
+    tl.seek(lap1Vid);
     if (scrub) scrub.value = Math.round(lap1Vid * 1000);
     if (timeEl) timeEl.textContent = `${Math.floor(lap1Vid / 60)}:${(lap1Vid % 60).toFixed(3).padStart(6, '0')}`;
     if (offInp) offInp.value = lap1Vid.toFixed(3);
