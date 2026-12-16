@@ -2,12 +2,12 @@
 canvas_export.py — Draw export overlays with the app's Canvas renderers.
 =========================================================================
 The gauges in an exported video are drawn by the same Canvas renderers as
-the Overlay editor and the Analysis player (frontend/js/gauges/), so the
+the Overlay editor and the Telemetry player (ui/src/engine/gauges/), so the
 export looks exactly like what was watched in the app. They draw a 2.7K
 frame's gauges in 1–3 ms (the matplotlib plugins this replaced took
 130–215 ms per frame per process). They run in a hidden window of the app:
 
-    Python (this module)                     webview (canvas_export.js + workers)
+    Python (this module)                     webview (export page + workers)
     ─────────────────────                    ────────────────────────────────────
     frame_gauges(): what each gauge   ──►    GET /next: a batch of frames
     shows, computed once, as before          each frame drawn by one of several
@@ -29,7 +29,9 @@ What is sent:
 
 The page is served by this module's own HTTP server on 127.0.0.1 with a
 per-session token, so the canvas is never tainted and nothing but the page,
-its scripts and the export's own frames are served.
+its scripts and the export's own frames are served. The page and its
+workers are a Vite build of ui/export.html (`npm run build:export`) in
+export_page/, which the packaged backend bundles.
 """
 from __future__ import annotations
 
@@ -48,23 +50,28 @@ logger = logging.getLogger(__name__)
 
 import sys
 
-_FRONTEND = os.path.join(getattr(sys, '_MEIPASS', None)        # a PyInstaller build
-                         or os.path.dirname(os.path.abspath(__file__)), 'frontend')
+EXPORT_PAGE = os.path.join(getattr(sys, '_MEIPASS', None)     # a PyInstaller build
+                           or os.path.dirname(os.path.abspath(__file__)), 'export_page')
 # How long the page may take to open and ask for its first frames; after
 # that an export fails with a message instead of waiting for frames.
 STARTUP_TIMEOUT_S = 45.0
-# Every gauge renderer except image.js (Image gauges are drawn in Python).
-GAUGE_SCRIPTS = ['base.js', 'numeric.js', 'info.js', 'scoreboard.js', 'bar.js', 'line.js',
-                 'delta.js', 'compare.js', 'multiline.js', 'splits.js', 'sector_bar.js',
-                 'dial.js', 'gmeter.js', 'lean.js', 'map.js', 'registry.js']
-_SCRIPTS = {f'gauges/{s}' for s in GAUGE_SCRIPTS} | {'canvas_export.js', 'canvas_export_worker.js'}
 
-_PAGE = """<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>OpenLap export</title></head>
-<body style="background:#000;color:#888;font:12px sans-serif">Drawing export overlay…
-<script>window.GAUGE_SCRIPTS = %s;</script>
-<script src="/js/canvas_export.js"></script>
-</body></html>"""
+_TYPES = {'.js': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8',
+          '.css': 'text/css; charset=utf-8', '.map': 'application/json'}
+
+
+def export_page_files() -> set:
+    """The export page's served files ('export.html', 'assets/…'), or an
+    empty set when export_page/ has not been built."""
+    out = set()
+    if os.path.isfile(os.path.join(EXPORT_PAGE, 'export.html')):
+        out.add('export.html')
+    assets = os.path.join(EXPORT_PAGE, 'assets')
+    if os.path.isdir(assets):
+        out |= {f'assets/{n}' for n in os.listdir(assets)
+                if os.path.splitext(n)[1] in _TYPES}
+    return out
+
 
 _MISSING = object()
 
@@ -148,6 +155,7 @@ class CanvasRenderer:
         self._tiles = {}                           # gauge idx → tile dict
         self._window = None
         self._server = None
+        self._files: set = set()                   # export page files served
         self._stats: list = []                     # finished batches' timestamps (pipeline_report)
         self._opened_at = None                     # monotonic time the page was opened
         self._page_seen = None                     # ... and it first asked for frames
@@ -156,6 +164,10 @@ class CanvasRenderer:
     # ── lifecycle ─────────────────────────────────────────────────────────
     def _ensure_started(self):
         if self._server is None:
+            self._files = export_page_files()
+            if 'export.html' not in self._files:
+                raise CanvasRenderError(
+                    f'The export page is missing from {EXPORT_PAGE}: run `npm run build:export`.')
             handler = type('_H', (_Handler,), {'renderer': self})
             self._server = _Server(('127.0.0.1', 0), handler)
             threading.Thread(target=self._server.serve_forever, daemon=True,
@@ -379,12 +391,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query)
-        if u.path == '/export.html' and self._authorised(q):
-            page = _PAGE % json.dumps([f'/js/gauges/{s}' for s in GAUGE_SCRIPTS])
-            return self._send(200, page.encode(), 'text/html; charset=utf-8')
-        if u.path.startswith('/js/') and u.path[len('/js/'):] in _SCRIPTS:
-            with open(os.path.join(_FRONTEND, 'js', *u.path[len('/js/'):].split('/')), 'rb') as f:
-                return self._send(200, f.read(), 'text/javascript; charset=utf-8')
+        name = u.path.lstrip('/')
+        if (name.startswith('assets/') or (name == 'export.html' and self._authorised(q))) \
+                and name in self.renderer._files:
+            with open(os.path.join(EXPORT_PAGE, *name.split('/')), 'rb') as f:
+                return self._send(200, f.read(), _TYPES[os.path.splitext(name)[1]])
         if u.path == '/next' and self._authorised(q):
             msg = self.renderer._next_batch(wait=20.0)
             return self._send(200, json.dumps(msg or {'idle': True}).encode())

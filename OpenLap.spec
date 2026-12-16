@@ -43,6 +43,8 @@ FFPROBE_BIN = _find_bin('ffprobe')
 datas = [
     # Frontend (HTML/CSS/JS)
     (str(HERE / 'frontend'), 'frontend'),
+    # The export page (npm run build:export): gauges drawn in workers.
+    (str(HERE / 'export_page'), 'export_page'),
 ]
 
 # AIM / DLL files present in the project root (Windows-only; macOS and Linux

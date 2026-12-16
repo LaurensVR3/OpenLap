@@ -30,7 +30,17 @@ def _run_self_test(tmp_path, modules):
     return code, json.loads(report.read_text(encoding='utf-8'))
 
 
-def test_self_test_passes_for_importable_modules(tmp_path):
+def _built_export_page(tmp_path, monkeypatch):
+    import canvas_export
+    page = tmp_path / 'export_page'
+    (page / 'assets').mkdir(parents=True)
+    (page / 'export.html').write_text('<!DOCTYPE html>')
+    (page / 'assets' / 'export-x.js').write_text('')
+    monkeypatch.setattr(canvas_export, 'EXPORT_PAGE', str(page))
+
+
+def test_self_test_passes_for_importable_modules(tmp_path, monkeypatch):
+    _built_export_page(tmp_path, monkeypatch)
     code, report = _run_self_test(tmp_path, ['json', 'units', 'canvas_export'])
     assert code == 0 and report['ok'] is True
     assert report['failed_imports'] == {}
@@ -46,10 +56,10 @@ def test_self_test_names_the_module_that_failed(tmp_path):
 
 def test_self_test_fails_when_an_export_page_script_is_not_bundled(tmp_path, monkeypatch):
     import canvas_export
-    monkeypatch.setattr(canvas_export, '_FRONTEND', str(tmp_path / 'nowhere'))
+    monkeypatch.setattr(canvas_export, 'EXPORT_PAGE', str(tmp_path / 'nowhere'))
     code, report = _run_self_test(tmp_path, ['json'])
     assert code == 1
-    assert 'gauges/dial.js' in report['export_page']['missing']
+    assert 'export.html' in report['export_page']['missing']
 
 
 def test_self_test_without_report_path_is_a_usage_error():

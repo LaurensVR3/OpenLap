@@ -1,8 +1,9 @@
 """canvas_export (prototype): the export page protocol, without a webview.
 
 A thread stands in for the page: it fetches batches from /next exactly as
-canvas_export.js does, "draws" each gauge as a solid colour derived from its
-data, encodes the pixels as runs the way canvas_export_worker.js does, and
+the export page (ui/src/engine/export/page.js) does, "draws" each gauge as a
+solid colour derived from its data, encodes the pixels as runs the way its
+worker.js does, and
 posts them back. That exercises the real HTTP server, the static/diff
 bookkeeping, the decoding and the ordering of frames."""
 import json
@@ -16,7 +17,7 @@ import canvas_export
 
 
 def _encode_runs(px: np.ndarray) -> np.ndarray:
-    """Python twin of encodeRuns() in canvas_export_worker.js."""
+    """Python twin of encodeRuns() in ui/src/engine/export/worker.js."""
     change = np.flatnonzero(np.diff(px)) + 1
     starts = np.concatenate(([0], change))
     counts = np.diff(np.concatenate((starts, [px.size])))
@@ -69,6 +70,19 @@ class FakePage:
                 req = urllib.request.Request(
                     f"{self.base}/frame?t={self.token}&seq={msg['seq']}&k={k}", data=data, method='POST')
                 urllib.request.urlopen(req, timeout=30).read()
+
+
+@pytest.fixture(autouse=True)
+def export_page(tmp_path, monkeypatch):
+    """A stand-in for the built export page (export_page/, a Vite build)."""
+    page = tmp_path / 'export_page'
+    (page / 'assets').mkdir(parents=True)
+    (page / 'export.html').write_text('<!DOCTYPE html><script type="module" src="./assets/export-x.js"></script>')
+    (page / 'assets' / 'export-x.js').write_text('/* page */')
+    (page / 'assets' / 'worker-x.js').write_text('const GaugeRenderers = {};')
+    (tmp_path / 'secret.py').write_text('SECRET')
+    monkeypatch.setattr(canvas_export, 'EXPORT_PAGE', str(page))
+    return page
 
 
 @pytest.fixture
@@ -159,15 +173,29 @@ def test_the_page_needs_the_token(renderer):
     assert e.value.code == 403
 
 
-def test_only_the_gauge_scripts_are_served(renderer):
+def test_only_the_export_page_is_served(renderer):
     ctx, _ = _ctx()
     renderer.start_job(ctx)
     host, port = renderer._server.server_address[:2]
-    with urllib.request.urlopen(f'http://{host}:{port}/js/gauges/dial.js', timeout=5) as r:
-        assert b'GaugeDial' in r.read()
-    for path in ('/js/../../webview_api.py', '/js/pages/editor.js', '/js/gauges/image.js'):
+    with urllib.request.urlopen(f'http://{host}:{port}/assets/worker-x.js', timeout=5) as r:
+        assert b'GaugeRenderers' in r.read()
+        assert r.headers['Content-Type'].startswith('text/javascript')
+    with urllib.request.urlopen(f'http://{host}:{port}/export.html?t={renderer._token}', timeout=5) as r:
+        assert b'export-x.js' in r.read()
+    for path in ('/assets/../../secret.py', '/assets/..%2F..%2Fsecret.py', '/secret.py',
+                 '/assets/nothing.js', '/export.html'):
         with pytest.raises(urllib.error.HTTPError):
             urllib.request.urlopen(f'http://{host}:{port}{path}', timeout=5)
+
+
+def test_an_unbuilt_export_page_fails_with_a_hint(tmp_path, monkeypatch):
+    monkeypatch.setattr(canvas_export, 'EXPORT_PAGE', str(tmp_path / 'nowhere'))
+    r = canvas_export.CanvasRenderer(lambda url: None)
+    try:
+        with pytest.raises(canvas_export.CanvasRenderError, match='build:export'):
+            r.start_job(_ctx()[0])
+    finally:
+        r.close()
 
 
 def test_a_crashed_page_fails_the_export_at_once(renderer):

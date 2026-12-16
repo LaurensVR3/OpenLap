@@ -57,6 +57,18 @@ jobs:
           }
         shell: pwsh
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Build the export page
+        run: |
+          npm ci
+          npm run build:export
+        shell: pwsh
+
       - name: Build exe
         run: pyinstaller OpenLap.spec --clean -y
         shell: pwsh

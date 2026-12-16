@@ -44,6 +44,35 @@ fn host_eval_result(app: tauri::AppHandle, id: u64, ok: bool, value: Value) {
 /// backend's events arrive as the CustomEvents that UI listens for.
 const LEGACY_COMPAT_JS: &str = include_str!("legacy_compat.js");
 
+/// The main window: the React UI with its own title bar (frameless on
+/// Windows and Linux; macOS keeps its traffic lights over our bar).
+/// `OPENLAP_LEGACY_UI=1` opens the old UI instead, through the pywebview
+/// shim, to compare the two while 2.0 is being built.
+fn main_window(app: &tauri::App) -> tauri::Result<()> {
+    let legacy = std::env::var("OPENLAP_LEGACY_UI").is_ok_and(|v| v == "1");
+    let url = if legacy { "legacy/index.html" } else { "index.html" };
+    let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(url.into()))
+        .title("OpenLap")
+        .inner_size(1440.0, 900.0)
+        .min_inner_size(1100.0, 700.0);
+    if legacy {
+        builder = builder.initialization_script(LEGACY_COMPAT_JS);
+    } else {
+        #[cfg(target_os = "macos")]
+        {
+            builder = builder
+                .title_bar_style(tauri::TitleBarStyle::Overlay)
+                .hidden_title(true);
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            builder = builder.decorations(false).shadow(true);
+        }
+    }
+    builder.build()?;
+    Ok(())
+}
+
 fn self_test_args() -> Option<Vec<String>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     (args.first().map(String::as_str) == Some("--self-test")).then_some(args)
@@ -86,12 +115,7 @@ pub fn run() {
                     sidecar::start(handle, launch);
                 }
                 None => {
-                    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                        .title("OpenLap")
-                        .inner_size(1280.0, 840.0)
-                        .min_inner_size(960.0, 640.0)
-                        .initialization_script(LEGACY_COMPAT_JS)
-                        .build()?;
+                    main_window(app)?;
                     let launch = sidecar::default_launch(&handle, vec![])?;
                     sidecar::start(handle, launch);
                 }

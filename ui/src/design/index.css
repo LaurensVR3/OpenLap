@@ -1,0 +1,228 @@
+/*
+ * OpenLap 2.0 design tokens.
+ *
+ * One set of semantic colours (shadcn naming) in two themes. Components use
+ * the semantic names only (bg-card, text-muted-foreground, ...), never raw
+ * colours, so both themes stay consistent. Canvas drawing (charts, track
+ * map) reads the same variables through design/theme.ts.
+ *
+ * Lime (--primary) is a fill colour: on light backgrounds lime text fails
+ * contrast, so text that should read as "accent" uses --brand-text.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  --radius: 0.5rem;
+
+  --background: #f3f4f6;
+  --foreground: #0e1116;
+  --card: #ffffff;
+  --card-foreground: #0e1116;
+  --popover: #ffffff;
+  --popover-foreground: #0e1116;
+  --primary: #c6f432;
+  --primary-foreground: #0e1116;
+  --secondary: #eef0f3;
+  --secondary-foreground: #0e1116;
+  --muted: #f1f3f5;
+  --muted-foreground: #5b6472;
+  --accent: #eceff2;
+  --accent-foreground: #0e1116;
+  --destructive: #d92d2a;
+  --destructive-foreground: #ffffff;
+  --border: #e3e6ea;
+  --input: #d6dae0;
+  --ring: #8db600;
+
+  --brand-text: #4a6600;
+  --brand-soft: #f2fbd6;
+  --success: #12804a;
+  --success-soft: #e3f6ec;
+  --warning: #a86500;
+  --warning-soft: #fdf1dc;
+  --info: #1f63d6;
+  --info-soft: #e5eefc;
+  --danger-soft: #fde7e7;
+
+  /* Sector colours, motorsport convention */
+  --sector-best: #7c3aed;
+  --sector-pb: #12804a;
+  --sector-slow: #a35f00;
+
+  /* Data series (charts): validated against card in both themes */
+  --chart-1: #2563eb;
+  --chart-2: #d97706;
+  --chart-3: #059669;
+  --chart-4: #db2777;
+  --chart-5: #7c3aed;
+  --chart-6: #0891b2;
+  --chart-ref: #94a3b8;
+
+  --sidebar: #fafbfc;
+  --sidebar-foreground: #2a313b;
+  --sidebar-accent: #f2fbd6;
+  --sidebar-accent-foreground: #0e1116;
+  --sidebar-border: #e3e6ea;
+  --titlebar: #f3f4f6;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #0a0c0f;
+  --foreground: #e8ebef;
+  --card: #111419;
+  --card-foreground: #e8ebef;
+  --popover: #151920;
+  --popover-foreground: #e8ebef;
+  --primary: #c6f432;
+  --primary-foreground: #0b0d10;
+  --secondary: #1a1f26;
+  --secondary-foreground: #e8ebef;
+  --muted: #161a20;
+  --muted-foreground: #8a93a0;
+  --accent: #1c2129;
+  --accent-foreground: #e8ebef;
+  --destructive: #f0524f;
+  --destructive-foreground: #0b0d10;
+  --border: #222831;
+  --input: #2a313b;
+  --ring: #c6f432;
+
+  --brand-text: #c6f432;
+  --brand-soft: #1d2410;
+  --success: #3dd68c;
+  --success-soft: #0f2a1e;
+  --warning: #f5b83d;
+  --warning-soft: #2e230d;
+  --info: #5aa7ff;
+  --info-soft: #0f2036;
+  --danger-soft: #331313;
+
+  --sector-best: #b57bff;
+  --sector-pb: #3dd68c;
+  --sector-slow: #f5b83d;
+
+  --chart-1: #5aa7ff;
+  --chart-2: #f5a524;
+  --chart-3: #3dd68c;
+  --chart-4: #f472b6;
+  --chart-5: #b57bff;
+  --chart-6: #22d3ee;
+  --chart-ref: #6b7686;
+
+  --sidebar: #0d1014;
+  --sidebar-foreground: #c9ced6;
+  --sidebar-accent: #1a2010;
+  --sidebar-accent-foreground: #e8ebef;
+  --sidebar-border: #1c2128;
+  --titlebar: #0a0c0f;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-brand-text: var(--brand-text);
+  --color-brand-soft: var(--brand-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-danger-soft: var(--danger-soft);
+  --color-sector-best: var(--sector-best);
+  --color-sector-pb: var(--sector-pb);
+  --color-sector-slow: var(--sector-slow);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-titlebar: var(--titlebar);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-size: 13px;
+    line-height: 1.45;
+    font-feature-settings: "cv11", "ss01";
+    overflow: hidden;
+    user-select: none;
+  }
+  input,
+  textarea,
+  [contenteditable] {
+    user-select: text;
+  }
+  /* Numbers that change or are compared (times, speeds, offsets) */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--muted-foreground) 30%, transparent);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--muted-foreground) 50%, transparent);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}

@@ -211,3 +211,178 @@ def self_test_stdio(argv: list) -> int:
         return self_test.run(argv)
     finally:
         stdio_host.shutdown()
+
+
+# ── Development bridge: the same API over HTTP, for the UI in a browser ──────
+DEV_ORIGINS = ('http://127.0.0.1:1420', 'http://localhost:1420')
+
+
+class _DevHost:
+    """Host for the browser bridge: events go to every /events stream; no
+    windows; dialogs through tkinter where available."""
+
+    def __init__(self):
+        import queue
+        self._queues: list = []
+        self._lock = threading.Lock()
+        self._queue_cls = queue.Queue
+
+    def subscribe(self):
+        q = self._queue_cls()
+        with self._lock:
+            self._queues.append(q)
+        return q
+
+    def unsubscribe(self, q):
+        with self._lock:
+            if q in self._queues:
+                self._queues.remove(q)
+
+    def emit(self, payload):
+        with self._lock:
+            qs = list(self._queues)
+        for q in qs:
+            q.put(payload)
+
+    def open_window(self, *a, **kw):
+        from host import HostError
+        raise HostError('Windows need the OpenLap app; the browser bridge cannot open them.')
+
+    def _tk(self, fn):
+        try:
+            import tkinter
+            from tkinter import filedialog, messagebox  # noqa: F401
+            root = tkinter.Tk()
+            root.withdraw()
+            root.attributes('-topmost', True)
+            try:
+                return fn(root)
+            finally:
+                root.destroy()
+        except Exception:
+            logger.debug('dev dialog failed', exc_info=True)
+            return None
+
+    def pick_folder(self, start_dir=''):
+        from tkinter import filedialog
+        return self._tk(lambda r: filedialog.askdirectory(parent=r, initialdir=start_dir or None) or None)
+
+    def pick_file(self, filters=None, start_dir=''):
+        from tkinter import filedialog
+        from host import parse_filters
+        types = [(f['name'], ' '.join(f'*.{e}' for e in f['extensions'])) for f in parse_filters(filters)]
+        return self._tk(lambda r: filedialog.askopenfilename(
+            parent=r, initialdir=start_dir or None, filetypes=types or [('All files', '*.*')]) or None)
+
+    def confirm(self, title, message):
+        from tkinter import messagebox
+        return bool(self._tk(lambda r: messagebox.askokcancel(title, message, parent=r)))
+
+
+def serve_http(port: int = 8765) -> int:
+    """`main.py --serve-http [port]`: development only. The React UI in a
+    browser (`npm run dev`) calls the API with POST /rpc and receives events
+    from GET /events (Server-Sent Events). Bound to 127.0.0.1; answers only
+    the Vite dev server's origin, and every call needs a custom header, so
+    another web page cannot call it."""
+    from webview_api import WebviewAPI
+    httpd = make_http_server(WebviewAPI(), port)
+    logger.info('development bridge on http://127.0.0.1:%d', port)
+    print(f'OpenLap backend (development bridge) on http://127.0.0.1:{port}', file=sys.stderr)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def make_http_server(api, port: int = 0):
+    """The development bridge's server for *api* (not started); sets the
+    host so backend events reach the /events streams."""
+    import http.server
+    import queue
+    import host as host_mod
+    from _version import __version__
+    from api_common import _ThreadingHTTPServer
+
+    dev_host = _DevHost()
+    host_mod.set_host(dev_host)
+    server_ref = IpcServer(api, None, None)
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'
+
+        def log_message(self, *a):
+            pass
+
+        def _cors(self):
+            origin = self.headers.get('Origin', '')
+            if origin in DEV_ORIGINS:
+                self.send_header('Access-Control-Allow-Origin', origin)
+                self.send_header('Vary', 'Origin')
+
+        def do_OPTIONS(self):
+            if self.headers.get('Origin', '') not in DEV_ORIGINS:
+                self.send_response(403)
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return
+            self.send_response(204)
+            self._cors()
+            self.send_header('Access-Control-Allow-Methods', 'POST, GET, OPTIONS')
+            self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-OpenLap')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+
+        def do_POST(self):
+            if self.path != '/rpc' or self.headers.get('X-OpenLap') != '1':
+                self.send_response(403)
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return
+            n = int(self.headers.get('Content-Length', '0'))
+            try:
+                req = json.loads(self.rfile.read(n) or b'{}')
+                fn = server_ref._method(req.get('method'))
+                if fn is None:
+                    raise AttributeError(f"No such API method: {req.get('method')!r}")
+                body = {'ok': True, 'result': fn(*(req.get('args') or []))}
+                data = dumps(body).encode()
+            except Exception as e:
+                logger.error('dev rpc %s failed:\n%s', self.path, traceback.format_exc())
+                data = dumps({'ok': False, 'error': {'name': type(e).__name__, 'message': str(e)}}).encode()
+            self.send_response(200)
+            self._cors()
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.path != '/events' or self.headers.get('Origin', '') not in DEV_ORIGINS:
+                self.send_response(404)
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return
+            self.send_response(200)
+            self._cors()
+            self.send_header('Content-Type', 'text/event-stream')
+            self.send_header('Cache-Control', 'no-cache')
+            self.end_headers()
+            q = dev_host.subscribe()
+            try:
+                self.wfile.write(f'event: ready\ndata: {json.dumps({"version": __version__})}\n\n'.encode())
+                self.wfile.flush()
+                while True:
+                    try:
+                        payload = q.get(timeout=15)
+                        self.wfile.write(f'data: {dumps(payload)}\n\n'.encode())
+                    except queue.Empty:
+                        self.wfile.write(b': ping\n\n')
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                dev_host.unsubscribe(q)
+
+    return _ThreadingHTTPServer(('127.0.0.1', port), Handler)

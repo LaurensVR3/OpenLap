@@ -1,0 +1,83 @@
+{
+  "app": {
+    "name": "OpenLap",
+    "search": "Search sessions, tracks, actions…",
+    "backend": "Backend",
+    "backendConnected": "Connected",
+    "backendStarting": "Starting…",
+    "backendDisconnected": "Disconnected",
+    "updateAvailable": "Version {{version}} available",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "close": "Close"
+  },
+  "nav": {
+    "data": "Data Management",
+    "telemetry": "Telemetry",
+    "video": "Video Workspace",
+    "settings": "Settings"
+  },
+  "pages": {
+    "data": {
+      "title": "Data Management",
+      "subtitle": "Import, organise and sync your sessions"
+    },
+    "telemetry": {
+      "title": "Telemetry",
+      "subtitle": "Analyse your driving with video and telemetry"
+    },
+    "video": {
+      "title": "Video Workspace",
+      "subtitle": "Design your overlay and export videos"
+    },
+    "settings": {
+      "title": "Settings",
+      "subtitle": "Configure OpenLap to fit your workflow"
+    },
+    "design": {
+      "title": "Design system",
+      "subtitle": "Every component in the current theme"
+    }
+  },
+  "command": {
+    "placeholder": "Type a command or search…",
+    "empty": "Nothing found.",
+    "go": "Go to",
+    "actions": "Actions",
+    "sessions": "Sessions",
+    "theme": "Theme",
+    "toggleTheme": "Toggle light / dark",
+    "themeSystem": "Use system theme",
+    "openDesign": "Open the design system"
+  },
+  "theme": {
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "common": {
+    "comingSoon": "This part of OpenLap 2.0 is being built.",
+    "loading": "Loading…",
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "retry": "Retry",
+    "none": "None"
+  },
+  "sync": {
+    "user": "Synced",
+    "userHint": "Offset set by you",
+    "auto": "Auto",
+    "autoHint": "Offset found by auto-sync",
+    "camera": "Camera clock",
+    "cameraHint": "Telemetry from the video itself: always in sync",
+    "review": "Check",
+    "reviewHint": "The video changed since you set this offset: check it",
+    "failed": "Auto failed",
+    "failedHint": "Auto-sync could not find a confident match: align it by hand",
+    "unset": "Not synced",
+    "unsetHint": "Video found, offset not set yet",
+    "novideo": "No video",
+    "novideoHint": "No video matched this session"
+  }
+}

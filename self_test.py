@@ -31,13 +31,15 @@ def _check_imports(modules: list) -> dict:
 
 
 def _check_export_page() -> dict:
-    """The export draws its gauges with the frontend's Canvas renderers,
-    served from the bundled frontend/ folder by canvas_export: check every
-    script that page loads is there."""
+    """The export draws its gauges with the app's Canvas renderers, in the
+    export page canvas_export serves from the bundled export_page/ folder
+    (a Vite build): check the page and its scripts are there."""
     import canvas_export
-    missing = sorted(s for s in canvas_export._SCRIPTS
-                     if not os.path.isfile(os.path.join(canvas_export._FRONTEND, 'js', *s.split('/'))))
-    return {'frontend': canvas_export._FRONTEND, 'missing': missing}
+    files = canvas_export.export_page_files()
+    missing = [] if 'export.html' in files else ['export.html']
+    if not any(f.endswith('.js') for f in files):
+        missing.append('assets/*.js')
+    return {'folder': canvas_export.EXPORT_PAGE, 'missing': missing}
 
 
 def _export_once(out_dir: str, renderer=None) -> dict:

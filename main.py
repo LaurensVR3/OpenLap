@@ -4,6 +4,7 @@ main.py — OpenLap entry point.
 Run with:
     python main.py              the pywebview app (legacy UI, until 2.0's cutover)
     python main.py --serve      the backend of the Tauri app (started by the app)
+    python main.py --serve-http the same API over HTTP for the UI in a browser (development)
     python main.py --self-test  build verification (self_test.py)
 """
 from __future__ import annotations
@@ -167,6 +168,10 @@ if __name__ == '__main__':
         # (ipc_server.py). The app starts it; it is not run by hand.
         import ipc_server
         sys.exit(ipc_server.serve_stdio())
+    if len(sys.argv) > 1 and sys.argv[1] == '--serve-http':
+        # Development only: the React UI in a browser (npm run dev).
+        import ipc_server
+        sys.exit(ipc_server.serve_http(int(sys.argv[2]) if len(sys.argv) > 2 else 8765))
     if len(sys.argv) > 1 and sys.argv[1] == '--self-test':
         # Build verification, not a user feature — see self_test.py.
         if os.environ.get('OPENLAP_HOST') == 'stdio':     # run by the Tauri app

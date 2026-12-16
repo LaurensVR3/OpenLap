@@ -114,7 +114,7 @@ def main() -> int:
     if page.get('error'):
         print(f'  export page check failed: {page["error"]}')
     for script in page.get('missing', []):
-        print(f'  export page script not bundled: frontend/js/{script}')
+        print(f'  export page file not bundled: export_page/{script}')
     exp = report.get('export')
     if exp is not None and not exp.get('ok'):
         print(f'  export: {exp}')

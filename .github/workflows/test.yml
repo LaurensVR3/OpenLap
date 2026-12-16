@@ -70,5 +70,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Type-check
+        run: npm run typecheck
+
       - name: Run Vitest
         run: npm run test:run
+
+      - name: Build the UI and the export page
+        run: npm run build

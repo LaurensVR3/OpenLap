@@ -4,7 +4,10 @@
   "version": "2.0.0-dev",
   "identifier": "io.github.laurensvr3.openlap",
   "build": {
-    "frontendDist": "../frontend"
+    "devUrl": "http://127.0.0.1:1420",
+    "frontendDist": "../ui/dist",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
   },
   "app": {
     "withGlobalTauri": false,

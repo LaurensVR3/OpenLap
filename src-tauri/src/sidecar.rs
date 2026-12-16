@@ -204,7 +204,11 @@ fn supervise(app: AppHandle, launch: Launch) {
             Err(e) => {
                 backend.set_status(
                     &app,
-                    Status { connected: false, version: None, message: Some(e.clone()) },
+                    Status {
+                        connected: false,
+                        version: None,
+                        message: Some(format!("The backend did not start: {e}")),
+                    },
                 );
                 eprintln!("openlap: backend did not start: {e}");
                 -1

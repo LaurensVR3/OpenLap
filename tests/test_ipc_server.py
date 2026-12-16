@@ -244,3 +244,75 @@ def test_protect_stdout_moves_prints_off_the_protocol(tmp_path):
     assert r.stdout.decode().split() == ['PROTOCOL']
     err = r.stderr.decode()
     assert 'stray print' in err and 'raw fd write' in err and 'child' in err
+
+
+# ── Development bridge (main.py --serve-http) ────────────────────────────────
+
+class _BridgeApi:
+    def add(self, a, b):
+        return a + b
+
+    def fail(self):
+        raise ValueError('nope')
+
+    def _secret(self):
+        return 'hidden'
+
+
+@pytest.fixture
+def bridge():
+    import host as host_mod
+    before = host_mod.get_host()
+    httpd = ipc_server.make_http_server(_BridgeApi(), 0)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield f'http://127.0.0.1:{httpd.server_address[1]}'
+    httpd.shutdown()
+    httpd.server_close()
+    host_mod.set_host(before)
+
+
+def _rpc(base, body, headers=None):
+    import urllib.request
+    req = urllib.request.Request(f'{base}/rpc', data=json.dumps(body).encode(), method='POST',
+                                 headers={'Content-Type': 'application/json', **(headers or {})})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return r.status, json.loads(r.read()), r.headers
+
+
+def test_bridge_calls_public_methods_from_the_dev_server(bridge):
+    status, body, headers = _rpc(bridge, {'method': 'add', 'args': [2, 3]},
+                                 {'X-OpenLap': '1', 'Origin': 'http://127.0.0.1:1420'})
+    assert status == 200 and body == {'ok': True, 'result': 5}
+    assert headers['Access-Control-Allow-Origin'] == 'http://127.0.0.1:1420'
+    _, body, _ = _rpc(bridge, {'method': 'fail', 'args': []}, {'X-OpenLap': '1'})
+    assert body['ok'] is False and body['error'] == {'name': 'ValueError', 'message': 'nope'}
+    _, body, _ = _rpc(bridge, {'method': '_secret', 'args': []}, {'X-OpenLap': '1'})
+    assert body['ok'] is False
+
+
+def test_bridge_refuses_calls_without_its_header_or_from_other_origins(bridge):
+    import urllib.error
+    import urllib.request
+    with pytest.raises(urllib.error.HTTPError) as e:
+        _rpc(bridge, {'method': 'add', 'args': [1, 1]})
+    assert e.value.code == 403
+    req = urllib.request.Request(f'{bridge}/rpc', method='OPTIONS',
+                                 headers={'Origin': 'https://evil.example'})
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(req, timeout=5)
+    assert e.value.code == 403
+    _, _, headers = _rpc(bridge, {'method': 'add', 'args': [1, 1]},
+                         {'X-OpenLap': '1', 'Origin': 'https://evil.example'})
+    assert 'Access-Control-Allow-Origin' not in headers
+
+
+def test_bridge_streams_backend_events(bridge):
+    import urllib.request
+    import host as host_mod
+    req = urllib.request.Request(f'{bridge}/events', headers={'Origin': 'http://localhost:1420'})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        assert r.readline().startswith(b'event: ready')
+        r.readline(); r.readline()
+        host_mod.get_host().emit({'type': 'scan_status', 'msg': 'hi'})
+        line = r.readline()
+    assert json.loads(line[len(b'data: '):]) == {'type': 'scan_status', 'msg': 'hi'}

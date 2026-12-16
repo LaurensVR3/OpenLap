@@ -5,19 +5,31 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-# Run the app
+# Once, and after changing ui/src/engine: the export page (export_page/)
+npm install
+npm run build:export
+
+# Run the app (old UI, pywebview)
 python main.py
 
-# Python tests (776 passing)
+# OpenLap 2.0 UI in a browser (no Rust needed): two terminals
+npm run backend:dev        # python main.py --serve-http (127.0.0.1:8765)
+npm run dev                # Vite on http://127.0.0.1:1420 (#/design: the design system)
+
+# OpenLap 2.0 as the desktop app (needs Rust + the platform's Tauri prerequisites)
+npm run tauri dev          # OPENLAP_LEGACY_UI=1 opens the old UI inside the new shell
+
+# Python tests
 python -m pytest tests/ -q
 python -m pytest tests/test_racebox_data.py -q          # single file
 python -m pytest tests/ -k "test_delta" -q              # single test by name
 
-# JS tests (frontend/tests/, run with Vitest + jsdom; 139 passing)
+# JS tests: ui/src/**/*.test.* (project "ui") and frontend/tests/ (project "legacy")
 npm run test:run           # one-shot
 npm test                   # watch mode
+npm run typecheck          # tsc --noEmit
 
-# Build Windows .exe (onedir, outputs to dist/OpenLap/)
+# Build Windows .exe (onedir, outputs to dist/OpenLap/); needs export_page/ built
 pip install pyinstaller
 pyinstaller OpenLap.spec --clean -y
 # ffmpeg.exe / ffprobe.exe must be on PATH or placed next to OpenLap.spec
@@ -25,10 +37,21 @@ pyinstaller OpenLap.spec --clean -y
 # Verify a build can import every module and dependency
 # (PyInstaller silently omits anything not installed; CI runs this after building)
 python scripts/smoke_test_build.py -- dist/OpenLap/OpenLap.exe
-python scripts/smoke_test_build.py -- python main.py      # same check from source
+python scripts/smoke_test_build.py --export -- python main.py   # same check from source, with a real export
 ```
 
 CI: `.github/workflows/test.yml` runs pytest (Windows + Linux) and Vitest on every push to main and every PR. `release.yml` calls it first, so a failing suite blocks a release. Release dependencies are installed from `pyproject.toml` — add new runtime packages there, never to the workflow.
+
+## OpenLap 2.0 (branch feature/openlap-2, in progress)
+
+The old UI (`frontend/`, pywebview) is being replaced by a **Tauri 2** shell (`src-tauri/`) with a **React + TypeScript + Tailwind v4 + shadcn/ui** UI (`ui/`). The Python backend stays; only its transport changes:
+
+- `python main.py --serve`: the backend as the Tauri app's sidecar. `ipc_server.py` reads JSON-lines calls on stdin and answers on stdout (fd 1 is reserved for the protocol; stray prints go to stderr). Events and *host requests* (open/eval/show/hide/close a window, file and folder dialogs, confirm) go the same way; `host.py` is the Python side (`get_host()`), `src-tauri/src/{sidecar,host}.rs` the Rust side. Under pywebview (`python main.py`) `PywebviewHost` does the same.
+- `python main.py --serve-http`: development only, the same API over HTTP + SSE for the UI in a browser.
+- `ui/src/backend/`: `transport.ts` (Tauri invoke or the dev HTTP bridge), `api.ts` (typed wrapper per backend method), `queries.ts` (TanStack Query; backend events invalidate), `events.ts`.
+- `ui/src/engine/`: framework-free drawing code as ES modules: gauges, `live_data.js`, `clip_timeline.js`, `overlay_player.js`, `gauge_types.ts`, and the export page (`export/page.js` + `worker.js`, built by `vite.export.config.ts` into `export_page/`, which `canvas_export` serves). `frontend/js` keeps copies for the old UI until cutover; `tests/test_preview_export_parity.py` fails if they differ.
+- Design tokens: `ui/src/design/index.css` (light `:root`, `.dark`), shadcn names plus `success/warning/info`, `brand-text` (lime is a fill; text accents use `brand-text`, olive in light mode), sector and chart colours. Every UI string goes through i18next (`ui/src/locales/en/translation.json`).
+- Tabs: Data Management (`/data`), Telemetry (`/telemetry`), Video Workspace (`/video`), Settings (`/settings`).
 
 ## Architecture
 
