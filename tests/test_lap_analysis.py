@@ -87,14 +87,3 @@ def test_reference_map_track_stays_on_the_track_at_the_lap_ends():
     assert len(lats) == len(lons) > 100
     assert min(lats) > 50.43 and max(lats) < 50.45
     assert min(lons) > 5.96 and max(lons) < 5.99
-
-
-def test_export_workers_default_to_all_cores_but_two(monkeypatch):
-    import export_runner
-    monkeypatch.setattr(export_runner.os, 'cpu_count', lambda: 16)
-    assert export_runner.export_workers(0) == 12      # automatic, capped
-    assert export_runner.export_workers(None) == 12
-    assert export_runner.export_workers(6) == 6       # a chosen number is kept
-    assert export_runner.export_workers(64) == 16     # but not past the cores
-    monkeypatch.setattr(export_runner.os, 'cpu_count', lambda: 2)
-    assert export_runner.export_workers(0) == 1

@@ -31,9 +31,10 @@ def _run_self_test(tmp_path, modules):
 
 
 def test_self_test_passes_for_importable_modules(tmp_path):
-    code, report = _run_self_test(tmp_path, ['json', 'units', 'styles.gauge_dial'])
+    code, report = _run_self_test(tmp_path, ['json', 'units', 'canvas_export'])
     assert code == 0 and report['ok'] is True
     assert report['failed_imports'] == {}
+    assert report['export_page']['missing'] == []
 
 
 def test_self_test_names_the_module_that_failed(tmp_path):
@@ -43,11 +44,12 @@ def test_self_test_names_the_module_that_failed(tmp_path):
     assert 'No module named' in report['failed_imports']['no_such_module_xyz']
 
 
-def test_self_test_fails_when_style_registry_misses_a_plugin(tmp_path):
-    # Importable as a module but not a plugin style_registry discovers.
-    code, report = _run_self_test(tmp_path, ['styles.__init__'])
+def test_self_test_fails_when_an_export_page_script_is_not_bundled(tmp_path, monkeypatch):
+    import canvas_export
+    monkeypatch.setattr(canvas_export, '_FRONTEND', str(tmp_path / 'nowhere'))
+    code, report = _run_self_test(tmp_path, ['json'])
     assert code == 1
-    assert report['styles']['missing'] == ['styles.__init__']
+    assert 'gauges/dial.js' in report['export_page']['missing']
 
 
 def test_self_test_without_report_path_is_a_usage_error():
@@ -56,12 +58,10 @@ def test_self_test_without_report_path_is_a_usage_error():
 
 # ── smoke_test_build module list ──────────────────────────────────────────────
 
-def test_module_list_covers_every_source_module_and_style():
+def test_module_list_covers_every_source_module():
     mods = smoke_test_build.first_party_modules()
     assert 'main' not in mods                     # the entry point itself
-    assert {'auto_sync', 'webview_api', 'self_test'} <= set(mods)
-    styles = {p.stem for p in (ROOT / 'styles').glob('*.py') if not p.stem.startswith('_')}
-    assert {m.split('.', 1)[1] for m in mods if m.startswith('styles.')} == styles
+    assert {'auto_sync', 'webview_api', 'self_test', 'canvas_export'} <= set(mods)
 
 
 def test_dependency_modules_use_import_names_not_distribution_names():

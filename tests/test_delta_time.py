@@ -228,46 +228,7 @@ def test_gauge_data_delta_time_empty_history():
     assert isinstance(result['value'], float)
 
 
-# ── gauge_delta style smoke test ──────────────────────────────────────────────
-
-def test_gauge_delta_renders_positive():
-    import importlib, sys
-    # Avoid polluting other tests with Matplotlib state
-    mod = importlib.import_module('styles.gauge_delta')
-    data = {
-        'value': 1.234,
-        'history_vals': [0.0, 0.5, 1.0, 1.234],
-        'label': 'Delta',
-    }
-    result = mod.render(data, w=120, h=160)
-    assert result is not None
-    arr = np.array(result)
-    assert arr.shape == (160, 120, 4)
-
-
-def test_gauge_delta_renders_negative():
-    import importlib
-    mod = importlib.import_module('styles.gauge_delta')
-    data = {
-        'value': -0.567,
-        'history_vals': [0.3, 0.1, -0.2, -0.567],
-        'label': 'Delta',
-    }
-    result = mod.render(data, w=120, h=160)
-    assert result is not None
-
-
-def test_gauge_delta_renders_neutral():
-    import importlib
-    mod = importlib.import_module('styles.gauge_delta')
-    data = {
-        'value': 0.05,
-        'history_vals': [0.05],
-        'label': 'Delta',
-    }
-    result = mod.render(data, w=120, h=160)
-    assert result is not None
-
+# ── Delta gauge type ──────────────────────────────────────────────────────────
 
 def test_gauge_delta_in_styles_list():
     # Delta is a 'single'-bucket gauge type — selectable for any channel,

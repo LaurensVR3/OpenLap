@@ -1,5 +1,5 @@
 /**
- * canvas_export_worker.js — draws export frames (PROTOTYPE, see
+ * canvas_export_worker.js — draws export frames (see
  * canvas_export.py and canvas_export.js).
  *
  * Messages in:

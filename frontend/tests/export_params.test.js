@@ -50,22 +50,20 @@ describe('buildExportParams', () => {
     expect(params.speed_unit).toBe('mph');
   });
 
-  test('encoder/crf/workers/export_path are forwarded from config with sensible defaults', () => {
+  test('encoder/crf/export_path are forwarded from config with sensible defaults', () => {
     const { buildExportParams } = loadExportParams();
     const defaults = buildExportParams({ items: ITEMS, cfg: {}, layout: {} });
     expect(defaults.encoder).toBe('libx264');
     expect(defaults.crf).toBe(18);
-    expect(defaults.workers).toBe(0);   // 0 = automatic (export_runner.export_workers)
     expect(defaults.export_path).toBe('');
 
     const custom = buildExportParams({
       items: ITEMS,
-      cfg: { encoder: 'h264_nvenc', crf: 20, workers: 8, export_path: 'C:\\out' },
+      cfg: { encoder: 'h264_nvenc', crf: 20, export_path: 'C:\\out' },
       layout: {},
     });
     expect(custom.encoder).toBe('h264_nvenc');
     expect(custom.crf).toBe(20);
-    expect(custom.workers).toBe(8);
     expect(custom.export_path).toBe('C:\\out');
   });
 

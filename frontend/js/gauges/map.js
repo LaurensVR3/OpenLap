@@ -1,8 +1,6 @@
 /**
  * map.js — GPS circuit map gauge.
  *
- * Mirrors styles/map_circuit.py and styles/map_progress.py
- *
  * data keys: lats (array), lons (array), cur_idx (int); optional cur_lat/cur_lon
  *   (and ref_cur_lat/ref_cur_lon): the exact position, between samples
  * theme keys: map_bg_rgba, map_track_outer, map_track_inner, map_driven, map_dot, map_start
@@ -403,8 +401,7 @@ const GaugeMap = {
   /**
    * Progress: how far through the lap or stage the driver is, as a bar —
    * for hill-climbs, drag runs and point-to-point stages, where a circuit
-   * map says little. Mirrors styles/map_progress.py: same padding, radius,
-   * colours and percentage (nearest track point / track points).
+   * map says little. Percentage = nearest track point / track points.
    */
   renderProgress(ctx, data, w, h) {
     const theme = GaugeBase.getTheme(data.theme || 'Dark');

@@ -160,12 +160,6 @@
                value="${cfg.bitrate_kbps ? cfg.bitrate_kbps / 1000 : ''}" min="0" max="500" step="1"
                placeholder="auto" title="Leave empty to use the Quality setting; set a value for a predictable file size">
       </div>
-      <div class="form-row">
-        <label>Workers</label>
-        <input type="number" data-config-key="workers" class="input-field input-narrow"
-               value="${cfg.workers ?? 0}" min="0" max="32" step="1"
-               title="Processes drawing the gauges during an export. 0 = automatic: all cores but two.">
-      </div>
       <div class="form-row" style="margin-top:8px">
         <button class="btn btn-secondary" id="enc-check-btn">Detect Encoders</button>
         <span id="enc-msg" class="status-msg"></span>
@@ -501,7 +495,7 @@
 
   async function _save(container) {
     const updated = { ..._config };
-    const _intKeys  = new Set(['crf', 'workers', 'output_height', 'bitrate_kbps']);
+    const _intKeys  = new Set(['crf', 'output_height', 'bitrate_kbps']);
     const _numKeys  = new Set(['output_fps']);
     const _boolKeys = new Set(['auto_sync_enabled', 'check_updates']);
     container.querySelectorAll('[data-config-key]').forEach(el => {

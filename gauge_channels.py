@@ -1,5 +1,5 @@
 # gauge_channels.py — Metadata for all renderable gauge channels
-# Imported by styles, overlay_worker, and the UI.
+# Imported by overlay_worker (the export) and the UI.
 
 # Selectable fields for the Info gauge (key → display label)
 INFO_FIELDS: dict[str, str] = {
@@ -34,8 +34,8 @@ GAUGE_COLOURS = [
 ]
 
 # Gauge types selectable in the overlay editor's "Gauge Type" picker, each
-# mapped to a STYLE_NAME registered in style_registry.py (see styles/*.py)
-# and a bucket describing what drives its data:
+# drawn by its renderer in frontend/js/gauges/registry.js, with a bucket
+# describing what drives its data:
 #   'single' — reads one freely-chosen telemetry channel (any key from
 #              GAUGE_CHANNELS or a dynamic/session-extra channel)
 #   'multi'  — reads a user-built list of channels (gauge['multi_channels'])
@@ -94,8 +94,7 @@ def _auto_range(vals: list) -> tuple[float, float]:
 # editor preview's is one per telemetry sample, so a sample count showed a
 # different span in each (and changed with the camera's frame rate). Both
 # sides resample to at most HISTORY_POINTS samples over HISTORY_WINDOW_S —
-# the styles plot their last 120-150 values, so this is also everything any
-# of them draws. Mirrored in frontend/js/pages/editor.js.
+# everything a gauge's history trace draws. Mirrored in frontend/js/live_data.js.
 HISTORY_WINDOW_S = 4.0
 HISTORY_POINTS   = 120
 

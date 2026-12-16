@@ -55,16 +55,27 @@ def test_every_export_channel_has_the_same_preview_definition(channel):
         assert float(js['min']) == py['min'] and float(js['max']) == py['max']
 
 
-def test_every_style_plugin_is_offered_in_the_editor_with_a_preview_renderer():
-    """map_progress.py once existed only on the export side: no editor entry,
-    no JS renderer, and the worker did not route it — an orphan."""
-    from style_registry import available_styles
+def test_every_gauge_type_is_offered_in_the_editor_and_has_a_renderer():
+    """The editor, the player and the export all draw from one renderer
+    table, so a type is either drawn everywhere or nowhere. Video gauges are
+    the recording itself (FFmpeg overlays it), not drawn."""
     from gauge_channels import GAUGE_TYPES
-    js_types = set(re.findall(r"\{ value: '([^']+)',\s+label:", EDITOR_JS))
-    # One renderer table for the editor, the player and the Canvas export.
+    types_js = EDITOR_JS[EDITOR_JS.index('const GAUGE_TYPES'):]
+    types_js = types_js[:types_js.index('];')]
+    js_types = set(re.findall(r"\{ value: '([^']+)',\s+label:", types_js))
     registry = (_JS / 'gauges' / 'registry.js').read_text(encoding='utf-8')
     renderers = registry[registry.index('globalThis.GaugeRenderers = {'):]
-    for name in available_styles('gauge') + available_styles('map'):
-        assert name in GAUGE_TYPES, f'{name}: missing from gauge_channels.GAUGE_TYPES'
-        assert name in js_types, f'{name}: missing from the editor type list'
-        assert f"'{name}'" in renderers, f'{name}: no renderer in gauges/registry.js'
+    assert js_types == set(GAUGE_TYPES), 'editor type list and gauge_channels.GAUGE_TYPES differ'
+    for name in GAUGE_TYPES:
+        if name != 'Video':
+            assert f"'{name}'" in renderers, f'{name}: no renderer in gauges/registry.js'
+
+
+def test_the_export_page_loads_every_gauge_renderer():
+    """A new gauges/*.js must reach the export page too, or the export would
+    leave that gauge out. image.js needs the DOM a Web Worker lacks; Image
+    gauges are drawn in Python (overlay_worker._image_gauge)."""
+    import canvas_export
+    scripts = {p.name for p in (_JS / 'gauges').glob('*.js')} - {'image.js'}
+    assert scripts == set(canvas_export.GAUGE_SCRIPTS)
+    assert canvas_export.GAUGE_SCRIPTS[0] == 'base.js' and canvas_export.GAUGE_SCRIPTS[-1] == 'registry.js'

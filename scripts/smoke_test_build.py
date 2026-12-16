@@ -5,7 +5,6 @@ Runs the app's --self-test mode (see self_test.py) with a module list derived
 from the source tree, so nothing here has to be kept in sync by hand:
 
   * every top-level .py module in the repo (except main.py, the entry point)
-  * every style plugin in styles/
   * the import package of every runtime dependency in pyproject.toml, plus
     any optional-dependency groups named with --extra
 
@@ -41,10 +40,7 @@ def _norm(name: str) -> str:
 
 
 def first_party_modules() -> list:
-    mods = [p.stem for p in sorted(ROOT.glob('*.py')) if p.stem != 'main']
-    mods += [f'styles.{p.stem}' for p in sorted((ROOT / 'styles').glob('*.py'))
-             if not p.stem.startswith('_')]
-    return mods
+    return [p.stem for p in sorted(ROOT.glob('*.py')) if p.stem != 'main']
 
 
 def dependency_modules(extras: list) -> list:
@@ -74,8 +70,8 @@ def dependency_modules(extras: list) -> list:
             # Not installed here — list it anyway so the self-test reports
             # it by name instead of this script guessing it's fine.
             candidates = [req.name.replace('-', '_')]
-        # A distribution can ship helper top-level packages too (matplotlib
-        # also installs mpl_toolkits, pylab); when one is named after the
+        # A distribution can ship helper top-level packages too (e.g.
+        # setuptools also installs pkg_resources); when one is named after the
         # distribution itself, that's the one the app actually imports.
         own = [m for m in candidates if _norm(m) == _norm(req.name)]
         mods += own or candidates
@@ -110,11 +106,11 @@ def main() -> int:
     print(f'Checked {len(modules)} modules ({"packaged build" if report["frozen"] else "source"}).')
     for mod, err in report.get('failed_imports', {}).items():
         print(f'  import {mod}: {err}')
-    styles = report.get('styles', {})
-    if styles.get('error'):
-        print(f'  style discovery failed: {styles["error"]}')
-    for mod in styles.get('missing', []):
-        print(f'  style not discovered by style_registry: {mod}')
+    page = report.get('export_page', {})
+    if page.get('error'):
+        print(f'  export page check failed: {page["error"]}')
+    for script in page.get('missing', []):
+        print(f'  export page script not bundled: frontend/js/{script}')
     for tool, status in report.get('ffmpeg', {}).items():
         if status != 'ok':
             print(f'  {tool}: {status}')

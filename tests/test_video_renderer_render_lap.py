@@ -103,14 +103,12 @@ def _render(tmp_path, *, proc_kwargs=None, info=None, **kw):
 
     out = str(tmp_path / 'out.mp4')
     args = dict(video_path='clip.mp4', out_path=out, session=sess, job=job,
-                sync_offset=0.0, encoder='libx264', crf=18, n_workers=1,
+                sync_offset=0.0, encoder='libx264', crf=18,
                 show_map=False, show_telemetry=True, padding=0.0,
                 overlay_layout=_LAYOUT, log_cb=lambda _m: None)
     args.update(kw)
     with patch('video_renderer.probe_video', return_value=info), \
-         patch('video_renderer._popen', side_effect=fake_popen), \
-         patch('video_renderer.render_frame_worker',
-               side_effect=lambda task: np.zeros(1, dtype=np.uint8).tobytes()):
+         patch('video_renderer._popen', side_effect=fake_popen):
         render_lap(**args)
     return procs[0] if procs else None, out
 
@@ -152,18 +150,18 @@ class TestCancellation:
 
 
 class TestExceptionCleanup:
-    def test_worker_error_propagates_and_cleans_up(self, tmp_path):
+    def test_gauge_drawing_error_propagates_and_cleans_up(self, tmp_path, gauge_renderer):
         from video_renderer import VideoInfo, render_lap
         sess, job = _make_session_and_job()
         procs = []
         with patch('video_renderer.probe_video',
                    return_value=VideoInfo(64, 48, Fraction(30), 20.0)), \
              patch('video_renderer._popen',
-                   side_effect=lambda cmd, **_: procs.append(_FakeProc(cmd)) or procs[-1]), \
-             patch('video_renderer.render_frame_worker', side_effect=RuntimeError('boom')):
+                   side_effect=lambda cmd, **_: procs.append(_FakeProc(cmd)) or procs[-1]):
+            gauge_renderer.fail = RuntimeError('boom')
             with pytest.raises(RuntimeError, match='boom'):
                 render_lap('clip.mp4', str(tmp_path / 'out.mp4'), sess, job, 0.0,
-                           'libx264', 18, 1, False, True, padding=0.0,
+                           'libx264', 18, False, True, padding=0.0,
                            overlay_layout=_LAYOUT)
         assert procs[0].killed
         assert os.listdir(tmp_path) == []
@@ -204,9 +202,8 @@ class TestFrameWindowAndSeek:
             from video_renderer import render_lap
             procs = []
             with patch('video_renderer._popen',
-                       side_effect=lambda cmd, **_: procs.append(_FakeProc(cmd)) or procs[-1]), \
-                 patch('video_renderer.render_frame_worker', side_effect=lambda t: b'\0'):
-                render_lap('a.mp4', str(tmp_path / 'o.mp4'), sess, job, 0.0, 'libx264', 18, 1,
+                       side_effect=lambda cmd, **_: procs.append(_FakeProc(cmd)) or procs[-1]):
+                render_lap('a.mp4', str(tmp_path / 'o.mp4'), sess, job, 0.0, 'libx264', 18,
                            False, True, padding=0.0, overlay_layout=_LAYOUT,
                            video_paths=['a.mp4', 'b.mp4', 'c.mp4'])
         cmd = procs[0].cmd
@@ -282,7 +279,7 @@ class TestRealExport:
         sess, job = _make_session_and_job(lap_offset=kw.pop('lap_offset', 1.0), duration=2.0)
         out = str(tmp_path / out_name)
         render_lap(clips[0], out, sess, job, sync_offset=0.0, encoder='libx264', crf=30,
-                   n_workers=1, show_map=False, show_telemetry=True, padding=0.0,
+                   show_map=False, show_telemetry=True, padding=0.0,
                    overlay_layout=_LAYOUT, video_paths=clips, **kw)
         return out
 
@@ -346,7 +343,7 @@ class TestSecondVideo:
         out = str(tmp_path / 'out.mp4')
         # the second camera started 2 s into the main video: its time = main - 2
         render_lap(str(main), out, sess, job, sync_offset=0.0, encoder='libx264', crf=30,
-                   n_workers=1, show_map=False, show_telemetry=True, padding=0.0,
+                   show_map=False, show_telemetry=True, padding=0.0,
                    overlay_layout=layout, video_paths=[str(main)],
                    video_layers=[{'gauge_idx': 0, 'clips': [str(cam2)], 'offset': -2.0}])
 

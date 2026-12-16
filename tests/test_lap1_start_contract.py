@@ -121,11 +121,10 @@ def test_render_lap_seeks_ffmpeg_to_sync_offset_plus_lap_start(tmp_path):
                           'x': 0, 'y': 0, 'w': 0.5, 'h': 0.5}]}
     with patch('video_renderer.probe_video',
                return_value=VideoInfo(64, 48, Fraction(30), 120.0)), \
-         patch('video_renderer._popen', side_effect=lambda cmd, **_: _Proc(cmd)), \
-         patch('video_renderer.render_frame_worker', return_value=b'\0'):
+         patch('video_renderer._popen', side_effect=lambda cmd, **_: _Proc(cmd)):
         render_lap(video_path='fake.mp4', out_path=str(tmp_path / 'out.mp4'),
                    session=sess, job=RenderJob('Lap01', lap1), sync_offset=2.5,
-                   encoder='libx264', crf=18, n_workers=1, show_map=False,
+                   encoder='libx264', crf=18, show_map=False,
                    show_telemetry=True, padding=0.0, overlay_layout=layout,
                    log_cb=lambda _m: None)
     cmd = cmds[0]

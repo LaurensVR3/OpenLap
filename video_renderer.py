@@ -1,10 +1,12 @@
 """
 video_renderer.py — Video rendering engine
 ===========================================
-Renders one exported video: the gauges for each frame are drawn by a pool of
-worker processes (overlay_worker.py), packed into one compact atlas image,
-and piped to a single FFmpeg process that crops the gauges back out,
-overlays each on the source video, and encodes video and audio in one pass.
+Renders one exported video: the gauges for each frame are drawn by the
+app's own Canvas renderers, the ones the editor and the player use
+(canvas_export.py), packed into one compact atlas image (overlay_worker.py
+lays it out and says what each gauge shows), and piped to a single FFmpeg
+process that crops the gauges back out, overlays each on the source video,
+and encodes video and audio in one pass.
 An overlay-only export overlays them on a transparent frame instead and
 encodes ProRes 4444 with alpha.
 
@@ -25,7 +27,6 @@ import tempfile
 import threading
 from collections import deque
 from dataclasses import dataclass
-from multiprocessing.pool import MaybeEncodingError
 from fractions import Fraction
 from typing import Callable, List, Optional, Tuple
 
@@ -35,8 +36,7 @@ from utils import _run, _popen, ffmpeg_path, ffprobe_path
 import numpy as np
 
 from data_model import Session, Lap
-from overlay_worker import (render_frame_worker, render_overlay, atlas_layout, frame_gauges,
-                            pack_context, scale_factor, default_layout)   # noqa: F401
+from overlay_worker import atlas_layout, frame_gauges, default_layout
 from exceptions import VideoConcatError, VideoMuxError, LapOutOfRangeError
 from gauge_channels import HISTORY_WINDOW_S, resample_history
 import units as _units
@@ -749,7 +749,6 @@ def render_lap(
     sync_offset:    float,
     encoder:        str,
     crf:            int,
-    n_workers:      int,
     show_map:       bool,
     show_telemetry: bool,
     padding:        float = 5.0,
@@ -765,12 +764,11 @@ def render_lap(
     speed_unit:         str = 'kmh',           # 'kmh' | 'mph' | 'ms' — already-resolved display unit
     is_cancelled:       Optional[Callable[[], bool]] = None,  # polled once per chunk
     video_paths:        Optional[List[str]] = None,  # several clips of one recording, in order
-    pool=None,                                  # multiprocessing.Pool to reuse, or None
     output_height:      Optional[int] = None,   # scale to this height (width follows), or None
     video_layers:       Optional[List[dict]] = None,  # [{gauge_idx, clips, offset}] (video_layers.py)
     output_fps:         Optional[float] = None,             # frame rate to convert to, or None
     bitrate_kbps:       int = 0,                            # 0 = constant quality (crf)
-    canvas=None,                                # canvas_export.CanvasRenderer (prototype), or None
+    renderer=None,                              # draws the gauges; None = the app's (canvas_export)
 ) -> None:
     """
     Render one video with telemetry overlay. Raises on any failure; the
@@ -806,10 +804,10 @@ def render_lap(
 
     try:
         _render(info, clips, clip_durations, out_path, session, job, sync_offset, encoder, crf,
-                n_workers, show_map, show_telemetry, padding, is_bike, layout,
+                show_map, show_telemetry, padding, is_bike, layout,
                 log, prog, reference_lap, info_overrides, overlay_only,
                 track_map_geometry, track_map_areas, speed_unit, is_cancelled,
-                pool, output_height, output_fps, bitrate_kbps, video_layers, canvas)
+                output_height, output_fps, bitrate_kbps, video_layers, renderer)
     except _Cancelled:
         log("  Cancelled.")
     finally:
@@ -821,10 +819,10 @@ def render_lap(
 
 
 def _render(info, clips, clip_durations, out_path, session, job, sync_offset, encoder, crf,
-            n_workers, show_map, show_telemetry, padding, is_bike, layout,
+            show_map, show_telemetry, padding, is_bike, layout,
             log, prog, reference_lap, info_overrides, overlay_only,
             track_map_geometry, track_map_areas, speed_unit, is_cancelled,
-            pool, output_height, output_fps, bitrate_kbps, video_layers=None, canvas=None):
+            output_height, output_fps, bitrate_kbps, video_layers=None, renderer=None):
     if info is not None:
         vw, vh, fps = info.width, info.height, info.fps
         total = info.total_frames
@@ -871,7 +869,7 @@ def _render(info, clips, clip_durations, out_path, session, job, sync_offset, en
         log(f"  {encoder} cannot encode {vw}×{vh} on this machine — using libx264 (software) instead.")
         encoder = 'libx264'
 
-    # ── Per-render constants, shipped to each worker once ─────────────────────
+    # ── Per-render constants ──────────────────────────────────────────────────
     speed_pts = job.lap.points if job.lap else session.all_points
     if speed_pts:
         max_speed = _units.dial_ceiling(max(p.speed for p in speed_pts), speed_unit)
@@ -900,8 +898,6 @@ def _render(info, clips, clip_durations, out_path, session, job, sync_offset, en
         'session_meta': _build_session_meta(session, info_overrides),
         'extra_meta': channel_discovery.extra_channel_meta(session),
     }
-    ctx_blob = pack_context(ctx)
-    ctx_id   = f'{os.getpid()}:{id(ctx)}:{out_path}'
 
     # ── FFmpeg ────────────────────────────────────────────────────────────────
     sources = (clip_sources(clips, clip_durations, vid_start, f_end / fps_f)
@@ -950,14 +946,11 @@ def _render(info, clips, clip_durations, out_path, session, job, sync_offset, en
         return (f'{prefix} and gave no reason (exit code {rc}). '
                 f'Check that your FFmpeg build works: Settings, then Detect Encoders.')
 
-    own_pool = None
-    if canvas is not None and overlay:
-        log("  Gauges: drawn by the editor's Canvas renderers (prototype)")
-        canvas.start_job(ctx)
-        pool = None
-    elif pool is None and n_workers > 1 and overlay:
-        from multiprocessing import Pool
-        pool = own_pool = Pool(n_workers)
+    if overlay:
+        if renderer is None:
+            import canvas_export
+            renderer = canvas_export.app_renderer()
+        renderer.start_job(ctx)
 
     written = 0
     early_end = False
@@ -965,10 +958,9 @@ def _render(info, clips, clip_durations, out_path, session, job, sync_offset, en
     try:
         if overlay:
             written, early_end = _feed_overlay_frames(
-                proc, pool, ctx_id, ctx_blob, session, job, dt_state, reference_lap,
+                proc, renderer, ctx, session, job, dt_state, reference_lap,
                 f_start, n_frames, fps_f, sync_offset, lap_t0, lap_dur, map_arr,
-                is_cancelled, prog, n_workers,
-                canvas=(canvas, ctx) if canvas is not None else None)
+                is_cancelled, prog)
             try:
                 proc.stdin.close()
             except OSError:
@@ -997,9 +989,6 @@ def _render(info, clips, clip_durations, out_path, session, job, sync_offset, en
         prog(100, "")
         log(f"  ✓ Saved: {out_path}")
     finally:
-        if own_pool is not None:
-            own_pool.terminate()
-            own_pool.join()
         if proc.poll() is None:
             proc.kill()
             proc.wait()
@@ -1059,16 +1048,12 @@ def _apply_output_conversion(cmd: List[str], output_size, output_fps, overlay_on
     return cmd
 
 
-def _feed_overlay_frames(proc, pool, ctx_id, ctx_blob, session, job, dt_state,
+def _feed_overlay_frames(proc, renderer, ctx, session, job, dt_state,
                          reference_lap, f_start, n_frames, fps, sync_offset,
-                         lap_t0, lap_dur, map_arr, is_cancelled, prog, n_workers,
-                         canvas=None):
-    """Compute each frame's telemetry, have the workers draw it, and write the
-    canvases to FFmpeg in order. Workers draw the next chunk while this one
-    is written. Returns (frames written, source ended early).
-
-    canvas: (CanvasRenderer, ctx) to have the webview draw the frames
-    instead of the worker pool (canvas_export, prototype)."""
+                         lap_t0, lap_dur, map_arr, is_cancelled, prog):
+    """Compute each frame's telemetry, have the renderer draw its gauges, and
+    write the atlases to FFmpeg in order. The renderer draws the next chunk
+    while this one is written. Returns (frames written, source ended early)."""
     # Lap scoreboard: best completed timed lap *before* each lap started.
     total_timed = len(session.timed_laps)
     best_by_lap: dict = {}
@@ -1108,12 +1093,11 @@ def _feed_overlay_frames(proc, pool, ctx_id, ctx_blob, session, job, dt_state,
         return {'history': resample_history(history), 'ref_history': resample_history(ref_hist),
                 'cur_map_idx': cur_map_idx}
 
-    # Two chunks are in flight at once (one being drawn, one being written),
-    # each frame an atlas of several MB, so keep chunks modest.
-    # The canvas page spreads a chunk over its Web Workers: give it more.
-    chunk = 24 if canvas is not None else max(4, n_workers * 2)
+    # Two chunks are in flight at once (one being drawn, one being written);
+    # the export page spreads each over its Web Workers.
+    chunk = 24
     written = 0
-    # Where the time goes, logged at the end: waiting for the workers to draw,
+    # Where the time goes, logged at the end: waiting for the gauges to be drawn,
     # FFmpeg accepting frames (i.e. decode/overlay/encode), or preparing tasks.
     import time as _time
     timing = {'draw_wait': 0.0, 'ffmpeg_write': 0.0, 'prepare': 0.0}
@@ -1135,37 +1119,15 @@ def _feed_overlay_frames(proc, pool, ctx_id, ctx_blob, session, job, dt_state,
         prog(written / n_frames * 95, f"Frame {written}/{n_frames}")
         return True
 
-    def collect(p):
-        """Results of a submitted chunk (p = (async_result, tasks)).
-
-        Sending a multi-MB result back through a multiprocessing pipe can
-        fail transiently on Windows under memory pressure (seen as
-        MaybeEncodingError: "Error sending result ... Invalid argument").
-        A frame is a pure function of its task, so re-drawing the chunk is
-        safe; only a failure that persists stops the export.
-        """
+    def collect(batch):
         t0 = _time.perf_counter()
-        if canvas is not None:
-            out = p.get()
-        elif not pool:
-            out = [render_frame_worker(t) for t in p]
-        else:
-            res, tasks = p
-            for attempt in range(3):
-                try:
-                    out = res.get()
-                    break
-                except (MaybeEncodingError, OSError) as e:
-                    if attempt == 2:
-                        raise
-                    logger.warning('Frame results failed to arrive (%s) — redrawing the chunk', e)
-                    res = pool.map_async(render_frame_worker, tasks)
+        out = batch.get()
         timing['draw_wait'] += _time.perf_counter() - t0
         return out
 
     def done(early: bool):
         total = _time.perf_counter() - t_begin
-        logger.info('render timing: %d frames in %.1fs (%.1f fps) — waiting for workers %.1fs, '
+        logger.info('render timing: %d frames in %.1fs (%.1f fps) — waiting for gauges %.1fs, '
                     'FFmpeg accepting frames %.1fs, preparing frames %.1fs',
                     written, total, written / total if total else 0.0,
                     timing['draw_wait'], timing['ffmpeg_write'], timing['prepare'])
@@ -1176,17 +1138,10 @@ def _feed_overlay_frames(proc, pool, ctx_id, ctx_blob, session, job, dt_state,
         if is_cancelled and is_cancelled():
             raise _Cancelled()
         t0 = _time.perf_counter()
-        tasks = [(ctx_id, ctx_blob, frame_state(i))
-                 for i in range(start, min(start + chunk, n_frames))]
+        frames = [list(frame_gauges(ctx, frame_state(i)))
+                  for i in range(start, min(start + chunk, n_frames))]
         timing['prepare'] += _time.perf_counter() - t0
-        if canvas is not None:
-            renderer, cctx = canvas
-            t0 = _time.perf_counter()
-            batch = [list(frame_gauges(cctx, t[2])) for t in tasks]
-            timing['prepare'] += _time.perf_counter() - t0
-            nxt = renderer.submit(batch)
-        else:
-            nxt = (pool.map_async(render_frame_worker, tasks), tasks) if pool else tasks
+        nxt = renderer.submit(frames)
         if pending is not None and not write(collect(pending)):
             return done(True)
         pending = nxt

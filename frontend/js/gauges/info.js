@@ -1,8 +1,6 @@
 /**
  * info.js — Session info panel gauge.
  *
- * Mirrors styles/gauge_info.py
- *
  * data keys:
  *   selected_fields  — list of field keys to show (e.g. ['track','datetime','weather','wind'])
  *   info_track, info_date, info_time, info_vehicle, info_session,

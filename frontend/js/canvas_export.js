@@ -1,6 +1,6 @@
 /**
  * canvas_export.js — the export page: hands frames to drawing workers
- * (PROTOTYPE, see canvas_export.py).
+ * (see canvas_export.py).
  *
  * Loop: GET /next → a batch of frames → each frame to one of several Web
  * Workers (canvas_export_worker.js), round robin → each worker draws its

@@ -23,7 +23,6 @@ def _run(items, scope='fastest', **kwargs):
         export_path=tempfile.gettempdir(),
         encoder='libx264',
         crf=18,
-        workers=1,
         padding=0.0,
         is_bike=False,
         show_map=False,
@@ -374,7 +373,7 @@ class TestFailuresAreReported:
         from export_runner import run_export
         done = MagicMock()
         run_export(items=[{'csv_path': racebox_car_csv_path, 'video_paths': ['/v.mp4']}],
-                   scope='fastest', export_path='', encoder='libx264', crf=18, workers=1,
+                   scope='fastest', export_path='', encoder='libx264', crf=18,
                    padding=0, is_bike=False, show_map=False, show_tel=False, layout={},
                    clip_start_s=0, clip_end_s=0, ref_mode='none', ref_lap_obj=None,
                    bike_overrides={}, session_info={}, log_cb=MagicMock(),

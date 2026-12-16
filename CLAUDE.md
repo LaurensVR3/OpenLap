@@ -8,12 +8,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Run the app
 python main.py
 
-# Python tests (790 passing)
+# Python tests (755 passing)
 python -m pytest tests/ -q
 python -m pytest tests/test_racebox_data.py -q          # single file
 python -m pytest tests/ -k "test_delta" -q              # single test by name
 
-# JS tests (frontend/tests/, run with Vitest + jsdom; 129 passing)
+# JS tests (frontend/tests/, run with Vitest + jsdom; 133 passing)
 npm run test:run           # one-shot
 npm test                   # watch mode
 
@@ -22,7 +22,7 @@ pip install pyinstaller
 pyinstaller OpenLap.spec --clean -y
 # ffmpeg.exe / ffprobe.exe must be on PATH or placed next to OpenLap.spec
 
-# Verify a build can import every module, style plugin and dependency
+# Verify a build can import every module and dependency
 # (PyInstaller silently omits anything not installed; CI runs this after building)
 python scripts/smoke_test_build.py --extra racebox-download -- dist/OpenLap/OpenLap.exe
 python scripts/smoke_test_build.py -- python main.py      # same check from source
@@ -43,31 +43,15 @@ Two channels:
 
 Video playback uses a third channel: a local HTTP server (`_VideoFileHandler` in `webview_api.py`) on a random port that serves local video and image files with HTTP range support — only extensions in `session_scanner.VIDEO_EXTENSIONS`/`IMAGE_EXTENSIONS`, and only paths the app registered (scanned, assigned, picked in a dialog, or used by a layout). JS gets the port via `get_video_server_port()` and builds URLs like `http://127.0.0.1:{port}/?f={encodedPath}`.
 
-### Dual rendering stacks
+### One gauge renderer
 
-Every gauge style exists **twice**:
+Every gauge is drawn by one Canvas renderer in `frontend/js/gauges/*.js` — in the Overlay editor, the Analysis player and exported videos alike. Gauge type → renderer is one table, `frontend/js/gauges/registry.js` (`GaugeRenderers`); `base.js` holds the shared drawing primitives and theme tokens. There is no Python drawing code (matplotlib was removed).
 
-| Stack | Location | Used for |
-|---|---|---|
-| JS Canvas renderers | `frontend/js/gauges/*.js` | Live preview in overlay editor, Analysis page player |
-| Python/matplotlib plugins | `styles/*.py` | Video export frames |
+What each gauge shows from real telemetry at a moment of a lap is built in JS by `frontend/js/live_data.js` (`LiveData.build`) for the editor preview and the Analysis player (interpolated between samples so gauges move at the video's frame rate), and in Python by `overlay_worker.frame_gauges` / `gauge_channels.py` for the export. `tests/test_preview_export_parity.py` fails if `live_data.js`'s channel table or history window (`HISTORY_WINDOW_S`, 4 s resampled to `HISTORY_POINTS`) drifts from `gauge_channels.py`, if a gauge type is missing from the editor list or `registry.js`, or if a `gauges/*.js` file is not loaded by the export page (`canvas_export.GAUGE_SCRIPTS`).
 
-What each gauge shows from real telemetry at a moment of a lap is built once in JS, `frontend/js/live_data.js` (`LiveData.build`), for both the editor preview and the Analysis player; it interpolates between samples (fractional sample index) so gauges move at the video's frame rate. The export's counterpart is `overlay_worker` / `gauge_channels.py`.
+**How exports draw:** `canvas_export.py` opens a hidden window of the app (once, on first export) that loads the renderers into Web Workers (`frontend/js/canvas_export.js`, `canvas_export_worker.js`). Python sends each frame's gauge data (only what changed since the export's first frame; unchanged gauges are not sent or redrawn); the workers draw and return the changed tiles run-length encoded over a token-protected local HTTP server; Python rebuilds the atlas and pipes it to FFmpeg. Image (logo) gauges are drawn once in Python (`overlay_worker._image_gauge`, PIL) because a worker has no DOM. A crashed page or worker fails the export at once (`/log?fatal=1`); a page that never starts fails it after `STARTUP_TIMEOUT_S`. The window closes with the main window (`canvas_export.shutdown`, hooked in `main.py`). Tests draw with `SolidGaugeRenderer` (`tests/conftest.py`, autouse) instead of a window.
 
-Gauge type → Canvas renderer is one table, `frontend/js/gauges/registry.js` (`GaugeRenderers`), used by the editor, the Analysis player and the Canvas export page; a new gauge type gets its entry there.
-
-**Canvas export (opt-in, `OPENLAP_CANVAS_EXPORT=1`):** `canvas_export.py` draws export frames with the JS renderers in a hidden window of the app (`frontend/js/canvas_export.js` + Web Workers in `canvas_export_worker.js`) instead of matplotlib, fed the same per-frame gauge data dicts (`overlay_worker.frame_gauges`); changed tiles come back run-length encoded over a token-protected local HTTP server. About 2.6× faster on a 2.7K lap; Image gauges still come from Python. A crashed page or worker fails the export at once (`/log?fatal=1`).
-
-When adding or changing a gauge style, **both** must be updated to stay in sync. `base.js` and `overlay_utils.py` / `overlay_themes.py` define the shared drawing primitives and theme tokens — keep them consistent. `tests/test_preview_export_parity.py` fails if a style plugin lacks an editor entry or JS renderer, or if `live_data.js`'s channel table or history window (`HISTORY_WINDOW_S`, 4 s resampled to `HISTORY_POINTS`) drifts from `gauge_channels.py`. The `Video` gauge type has no style plugin: FFmpeg overlays a second recording into its box (`video_layers.py`).
-
-### Python style plugins
-
-Each `.py` in `styles/` must export:
-- `STYLE_NAME: str` — display name
-- `ELEMENT_TYPE: str` — `"gauge"` or `"map"`
-- `render(data, w, h) -> np.ndarray` — returns RGBA array shape `(h, w, 4)`
-
-`style_registry.py` auto-discovers plugins at runtime. `render()` receives a `data` dict with `_tc` (theme colour tokens, injected by `style_registry.render_style`) and `_theme` (theme name string).
+The `Video` gauge type has no renderer: FFmpeg overlays a second recording into its box (`video_layers.py`).
 
 ### Data model and loading
 
@@ -93,11 +77,11 @@ Sync offsets are stored in `offsets` (csv_path → float), `offset_sources` (csv
 
 ### Video export pipeline
 
-`export_runner.py` → `video_renderer.render_lap()`. One FFmpeg process per output reads the source clips in place (the clips the window covers, keyframe-seeked; never through the concat demuxer, which cannot seek), and a worker pool (shared across an export's laps) draws each frame's gauges with `style_registry.render_style()` into a compact atlas (`overlay_worker.atlas_layout`) piped to FFmpeg, which crops the tiles back out and overlays them; video and audio are encoded in one pass. Overlay-only exports overlay the same tiles on a transparent frame (ProRes 4444). Output goes to `<name>.part.<ext>` and is renamed only on success; every skipped or failed item is counted. Frame window = the Lap 1 start contract (`frame_window`, see `tests/test_lap1_start_contract.py`). Requires `freeze_support()` on Windows (called in `main.py`).
+`export_runner.py` → `video_renderer.render_lap()`. One FFmpeg process per output reads the source clips in place (the clips the window covers, keyframe-seeked; never through the concat demuxer, which cannot seek), and the export window (`canvas_export`) draws each frame's gauges into a compact atlas (`overlay_worker.atlas_layout`) piped to FFmpeg, which crops the tiles back out and overlays them; video and audio are encoded in one pass. Overlay-only exports overlay the same tiles on a transparent frame (ProRes 4444). Output goes to `<name>.part.<ext>` and is renamed only on success; every skipped or failed item is counted. Frame window = the Lap 1 start contract (`frame_window`, see `tests/test_lap1_start_contract.py`). Requires `freeze_support()` on Windows (called in `main.py`).
 
 ### Build verification
 
-`python main.py --self-test <report.json> <modules…>` (see `self_test.py`) imports modules inside a packaged build; `scripts/smoke_test_build.py` drives it with every module, style and `pyproject.toml` dependency. CI (`.github/workflows/test.yml`) runs tests on Windows and Linux; `release.yml` installs from `pyproject.toml`, runs the tests, builds, then smoke-tests the exe.
+`python main.py --self-test <report.json> <modules…>` (see `self_test.py`) imports modules inside a packaged build and checks the export page's scripts are bundled; `scripts/smoke_test_build.py` drives it with every module and `pyproject.toml` dependency. CI (`.github/workflows/test.yml`) runs tests on Windows and Linux; `release.yml` installs from `pyproject.toml`, runs the tests, builds, then smoke-tests the exe.
 
 ### Frontend structure
 

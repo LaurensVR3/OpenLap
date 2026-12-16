@@ -1,8 +1,6 @@
 /**
  * dial.js — Circular arc gauge with needle.
  *
- * Mirrors styles/gauge_dial.py
- *
  * Arc spans 240° clockwise from 210° to 330° (bottom-left to bottom-right).
  * Symmetric: zero at top (90°).
  *
@@ -86,9 +84,8 @@ const GaugeDial = {
       }
     } else {
       needleAngleDeg = ARC_START_DEG - ARC_SWEEP_DEG * frac;
-      // NOTE: 0.80 intentionally differs from bar.js (0.75, matching
-      // styles/gauge_bar.py) — keep consistent with line.js/compare.js,
-      // don't unify across gauge types without checking each Python mirror.
+      // NOTE: 0.80 intentionally differs from bar.js (0.75) — keep
+      // consistent with line.js/compare.js, don't unify across gauge types.
       fillCol = frac < 0.80 ? theme.fillLo : theme.fillHi;
 
       if (frac > 0.001) {

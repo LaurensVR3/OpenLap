@@ -1,8 +1,6 @@
 /**
  * gmeter.js — 2D G-force meter with fading trace.
  *
- * Mirrors styles/gauge_gmeter.py
- *
  * data keys: value (gx), value_gy, history_vals (gx list), history_gy,
  *            min_val, max_val
  */
@@ -38,8 +36,6 @@ const GaugeGmeter = {
 
     function toScreen(gx, gy) {
       // gx = longitudinal (BRAKE=+, ACCEL=-), gy = lateral (R=+, L=-)
-      // In matplotlib: x=gx(lat?), y=gx(lon?)
-      // From Python: gx_now is longitudinal, gy_now is lateral
       // ax.plot(gx_now, gy_now) → x=lon, y=lat
       // BUT in our display: BRAKE=top, ACCEL=bottom, R=right, L=left
       // x-axis = lateral (gy), y-axis = longitudinal (gx, positive = brake = up)

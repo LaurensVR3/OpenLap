@@ -11,21 +11,6 @@ from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
 
-def export_workers(requested) -> int:
-    """Gauge-drawing processes for an export: *requested*, or with 0 (the
-    default) every core but two, which keep the app and FFmpeg's encoder
-    responsive. Drawing is what limits a matplotlib export; four workers
-    left 12 of 16 cores idle."""
-    cores = os.cpu_count() or 4
-    try:
-        n = int(requested or 0)
-    except (TypeError, ValueError):
-        n = 0
-    if n <= 0:
-        n = min(12, cores - 2)
-    return max(1, min(n, cores))
-
-
 def load_any_session(path: str):
     """Load a session from any supported format (see session_loader.load_file)."""
     from session_loader import load_file
@@ -188,7 +173,6 @@ def run_export(
     export_path:      str,
     encoder:          str,
     crf:              int,
-    workers:          int,
     padding:          float,
     is_bike:          bool,
     show_map:         bool,
@@ -267,184 +251,166 @@ def run_export(
     scan_cache = load_scan_cache()
     _clear_legacy_join_cache(log)
 
-    # One worker pool for the whole export: each pool start re-imports
-    # numpy/matplotlib in every worker, a couple of seconds per lap on Windows.
-    pool = canvas = None
-    import canvas_export
-    if canvas_export.enabled():
-        # Prototype: the editor's Canvas renderers draw the gauges, in a
-        # hidden window of the app (canvas_export.py); no worker pool.
-        canvas = canvas_export.app_renderer()
-    elif workers > 1:
-        from multiprocessing import Pool
-        pool = Pool(workers)
+    for item in items:
+        if is_cancelled and is_cancelled():
+            cancelled = True
+            log("\nExport cancelled.")
+            break
 
-    try:
-        for item in items:
+        # Accept both the webview field names (csv_path / video_paths /
+        # sync_offset) and the legacy Tkinter names (csv / videos / offset).
+        csv_path = item.get('csv_path') or item.get('csv')
+        videos   = item.get('video_paths') or item.get('videos') or []
+        offset   = item.get('sync_offset') if item.get('sync_offset') is not None \
+                   else item.get('offset')
+        name     = os.path.basename(csv_path or '?')
+
+        # Per-item overrides (set at queue time, from the Overlay tab) —
+        # fall back to the call-level defaults for items that predate them.
+        item_scope        = item.get('scope') or scope
+        item_padding      = item.get('padding') if item.get('padding') is not None else padding
+        item_overlay_only = item.get('overlay_only') if item.get('overlay_only') is not None else overlay_only
+
+        done_jobs += 1
+        if not csv_path or not os.path.exists(csv_path):
+            log(f"\n── {name}")
+            fail(name, f"Telemetry file not found: {csv_path}")
+            continue
+
+        log(f"\n── {name}")
+        try:
+            sess = load_merged(csv_path,
+                               (secondary_source or {}).get(csv_path),
+                               (secondary_offsets or {}).get(csv_path, 0.0),
+                               loader=load_any_session, track_lines=track_lines)
+        except Exception as e:
+            fail(name, f"Load failed: {e}")
+            continue
+
+        if not videos and not item_overlay_only:
+            fail(name, "No video file linked to this session")
+            continue
+        if offset is None:
+            offset = 0.0
+            if videos:
+                log("  Warning: no sync offset set for this session — assuming the "
+                    "video and telemetry start together. Set it in the Data tab.")
+
+        resolved_speed_unit = resolve_speed_unit(
+            speed_unit_pref, getattr(sess, 'source_speed_unit', 'kmh'))
+
+        # Per-session bike override, then derive lean angle where the
+        # session is a bike but lean was not logged (e.g. AIM).
+        abs_csv  = os.path.abspath(csv_path)
+        override = bike_overrides.get(abs_csv)
+        if override is not None:
+            sess.is_bike = override
+        if sess.is_bike or is_bike:
+            for pt in sess.all_points:
+                if pt.lean_angle == 0.0:
+                    pt.lean_angle = compute_lean_angle(pt.speed, pt.gyro_z, pt.gforce_y)
+
+        info_overrides = session_info.get(abs_csv, {})
+
+        # ── Track map geometry (OSM circuit outline + area polygons) ─────
+        track_geom, track_areas = [], []
+        if track_map_selections:
+            from track_map_cache import load_geometry, load_areas
+            track_name = (info_overrides.get('info_track') or
+                          getattr(sess, 'track', '') or '').lower().strip()
+            osm_id = track_map_selections.get(track_name, '')
+            if osm_id:
+                try:
+                    track_geom = load_geometry(osm_id) or []
+                except Exception:
+                    track_geom = []
+            if track_geom:
+                try:
+                    clat = sum(g['lat'] for g in track_geom) / len(track_geom)
+                    clon = sum(g['lon'] for g in track_geom) / len(track_geom)
+                    track_areas = load_areas(clat, clon)
+                except Exception:
+                    pass
+
+        # ── Reference lap ─────────────────────────────────────────────────
+        static_ref = None
+        if ref_mode not in ('session_best_so_far', 'none'):
+            static_ref, ref_desc = resolve_reference_lap(
+                ref_mode=ref_mode, sess=sess, session_info=session_info,
+                scan_cache=scan_cache, ref_lap_csv_path=ref_lap_csv_path,
+                ref_lap_num=ref_lap_num, load_session_fn=load_any_session,
+                best_of=_best_of_raw)
+            log(f"  Delta vs: {ref_desc}" + ("" if static_ref else " — no reference lap"))
+
+        def ref_for(lap_num):
+            if ref_mode != 'session_best_so_far' or lap_num is None:
+                return static_ref
+            ref, desc = resolve_reference_lap(
+                ref_mode='session_best_so_far', sess=sess, session_info=session_info,
+                scan_cache=scan_cache, current_lap_num=lap_num,
+                load_session_fn=load_any_session)
+            if ref:
+                log(f"  Delta vs: {desc}")
+            return ref
+
+        jobs, reason = _jobs_for(item, item_scope, sess, clip_start_s, clip_end_s)
+        if not jobs:
+            fail(name, reason)
+            continue
+
+        ext = '.mov' if item_overlay_only else '.mp4'
+        item_ok = True
+        base = done_jobs - 1
+        for j, (label, lap, ref_num) in enumerate(jobs):
             if is_cancelled and is_cancelled():
                 cancelled = True
-                log("\nExport cancelled.")
+                log(f"  Cancelled (after {j}/{len(jobs)}).")
                 break
+            stem = _export_stem(sess, label)
+            out  = unique_path(os.path.join(export_path, stem + ext))
+            if lap is None:
+                log(f"  Full session → {os.path.basename(out)}")
+            else:
+                log(f"  {label}: {lap.duration:.3f}s → {os.path.basename(out)}")
 
-            # Accept both the webview field names (csv_path / video_paths /
-            # sync_offset) and the legacy Tkinter names (csv / videos / offset).
-            csv_path = item.get('csv_path') or item.get('csv')
-            videos   = item.get('video_paths') or item.get('videos') or []
-            offset   = item.get('sync_offset') if item.get('sync_offset') is not None \
-                       else item.get('offset')
-            name     = os.path.basename(csv_path or '?')
+            def prog(pct, msg, _j=j, _n=len(jobs), _base=base):
+                progress_cb((_base + (_j + pct / 100.0) / _n) / max(total_jobs, 1) * 100, msg)
 
-            # Per-item overrides (set at queue time, from the Overlay tab) —
-            # fall back to the call-level defaults for items that predate them.
-            item_scope        = item.get('scope') or scope
-            item_padding      = item.get('padding') if item.get('padding') is not None else padding
-            item_overlay_only = item.get('overlay_only') if item.get('overlay_only') is not None else overlay_only
-
-            done_jobs += 1
-            if not csv_path or not os.path.exists(csv_path):
-                log(f"\n── {name}")
-                fail(name, f"Telemetry file not found: {csv_path}")
-                continue
-
-            log(f"\n── {name}")
+            from video_layers import layers_for
+            ref_lap = ref_for(ref_num)
+            layers = layers_for(csv_path, lap, layout, offset, second_camera or {},
+                                offsets or {}, scan_cache, ref_lap) if lap is not None else []
             try:
-                sess = load_merged(csv_path,
-                                   (secondary_source or {}).get(csv_path),
-                                   (secondary_offsets or {}).get(csv_path, 0.0),
-                                   loader=load_any_session, track_lines=track_lines)
+                render_lap(
+                    videos[0] if videos else '', out, sess, RenderJob(stem, lap),
+                    sync_offset=offset, encoder=encoder, crf=crf,
+                    show_map=show_map, show_telemetry=show_tel,
+                    padding=0.0 if lap is None else item_padding,
+                    is_bike=is_bike, overlay_layout=layout,
+                    progress_cb=prog, log_cb=log,
+                    reference_lap=ref_lap,
+                    info_overrides=info_overrides,
+                    overlay_only=item_overlay_only,
+                    track_map_geometry=track_geom, track_map_areas=track_areas,
+                    speed_unit=resolved_speed_unit, is_cancelled=is_cancelled,
+                    video_paths=videos,
+                    output_height=output_height, output_fps=output_fps,
+                    bitrate_kbps=bitrate_kbps,
+                    video_layers=layers,
+                )
             except Exception as e:
-                fail(name, f"Load failed: {e}")
+                item_ok = False
+                fail(f"{name} {label}", f"Render error: {e}")
                 continue
-
-            if not videos and not item_overlay_only:
-                fail(name, "No video file linked to this session")
-                continue
-            if offset is None:
-                offset = 0.0
-                if videos:
-                    log("  Warning: no sync offset set for this session — assuming the "
-                        "video and telemetry start together. Set it in the Data tab.")
-
-            resolved_speed_unit = resolve_speed_unit(
-                speed_unit_pref, getattr(sess, 'source_speed_unit', 'kmh'))
-
-            # Per-session bike override, then derive lean angle where the
-            # session is a bike but lean was not logged (e.g. AIM).
-            abs_csv  = os.path.abspath(csv_path)
-            override = bike_overrides.get(abs_csv)
-            if override is not None:
-                sess.is_bike = override
-            if sess.is_bike or is_bike:
-                for pt in sess.all_points:
-                    if pt.lean_angle == 0.0:
-                        pt.lean_angle = compute_lean_angle(pt.speed, pt.gyro_z, pt.gforce_y)
-
-            info_overrides = session_info.get(abs_csv, {})
-
-            # ── Track map geometry (OSM circuit outline + area polygons) ─────
-            track_geom, track_areas = [], []
-            if track_map_selections:
-                from track_map_cache import load_geometry, load_areas
-                track_name = (info_overrides.get('info_track') or
-                              getattr(sess, 'track', '') or '').lower().strip()
-                osm_id = track_map_selections.get(track_name, '')
-                if osm_id:
-                    try:
-                        track_geom = load_geometry(osm_id) or []
-                    except Exception:
-                        track_geom = []
-                if track_geom:
-                    try:
-                        clat = sum(g['lat'] for g in track_geom) / len(track_geom)
-                        clon = sum(g['lon'] for g in track_geom) / len(track_geom)
-                        track_areas = load_areas(clat, clon)
-                    except Exception:
-                        pass
-
-            # ── Reference lap ─────────────────────────────────────────────────
-            static_ref = None
-            if ref_mode not in ('session_best_so_far', 'none'):
-                static_ref, ref_desc = resolve_reference_lap(
-                    ref_mode=ref_mode, sess=sess, session_info=session_info,
-                    scan_cache=scan_cache, ref_lap_csv_path=ref_lap_csv_path,
-                    ref_lap_num=ref_lap_num, load_session_fn=load_any_session,
-                    best_of=_best_of_raw)
-                log(f"  Delta vs: {ref_desc}" + ("" if static_ref else " — no reference lap"))
-
-            def ref_for(lap_num):
-                if ref_mode != 'session_best_so_far' or lap_num is None:
-                    return static_ref
-                ref, desc = resolve_reference_lap(
-                    ref_mode='session_best_so_far', sess=sess, session_info=session_info,
-                    scan_cache=scan_cache, current_lap_num=lap_num,
-                    load_session_fn=load_any_session)
-                if ref:
-                    log(f"  Delta vs: {desc}")
-                return ref
-
-            jobs, reason = _jobs_for(item, item_scope, sess, clip_start_s, clip_end_s)
-            if not jobs:
-                fail(name, reason)
-                continue
-
-            ext = '.mov' if item_overlay_only else '.mp4'
-            item_ok = True
-            base = done_jobs - 1
-            for j, (label, lap, ref_num) in enumerate(jobs):
-                if is_cancelled and is_cancelled():
-                    cancelled = True
-                    log(f"  Cancelled (after {j}/{len(jobs)}).")
-                    break
-                stem = _export_stem(sess, label)
-                out  = unique_path(os.path.join(export_path, stem + ext))
-                if lap is None:
-                    log(f"  Full session → {os.path.basename(out)}")
-                else:
-                    log(f"  {label}: {lap.duration:.3f}s → {os.path.basename(out)}")
-
-                def prog(pct, msg, _j=j, _n=len(jobs), _base=base):
-                    progress_cb((_base + (_j + pct / 100.0) / _n) / max(total_jobs, 1) * 100, msg)
-
-                from video_layers import layers_for
-                ref_lap = ref_for(ref_num)
-                layers = layers_for(csv_path, lap, layout, offset, second_camera or {},
-                                    offsets or {}, scan_cache, ref_lap) if lap is not None else []
-                try:
-                    render_lap(
-                        videos[0] if videos else '', out, sess, RenderJob(stem, lap),
-                        sync_offset=offset, encoder=encoder, crf=crf,
-                        n_workers=workers, show_map=show_map, show_telemetry=show_tel,
-                        padding=0.0 if lap is None else item_padding,
-                        is_bike=is_bike, overlay_layout=layout,
-                        progress_cb=prog, log_cb=log,
-                        reference_lap=ref_lap,
-                        info_overrides=info_overrides,
-                        overlay_only=item_overlay_only,
-                        track_map_geometry=track_geom, track_map_areas=track_areas,
-                        speed_unit=resolved_speed_unit, is_cancelled=is_cancelled,
-                        video_paths=videos, pool=pool,
-                        output_height=output_height, output_fps=output_fps,
-                        bitrate_kbps=bitrate_kbps,
-                        video_layers=layers,
-                        canvas=canvas,
-                    )
-                except Exception as e:
-                    item_ok = False
-                    fail(f"{name} {label}", f"Render error: {e}")
-                    continue
-                if is_cancelled and is_cancelled():
-                    cancelled = True
-                    item_ok = False
-                    break
-
-            if item_ok and not cancelled:
-                exported += 1
-            progress_cb(done_jobs / max(total_jobs, 1) * 100, "")
-            if cancelled:
+            if is_cancelled and is_cancelled():
+                cancelled = True
+                item_ok = False
                 break
-    finally:
-        if pool is not None:
-            pool.terminate()
-            pool.join()
+
+        if item_ok and not cancelled:
+            exported += 1
+        progress_cb(done_jobs / max(total_jobs, 1) * 100, "")
+        if cancelled:
+            break
 
     finish()

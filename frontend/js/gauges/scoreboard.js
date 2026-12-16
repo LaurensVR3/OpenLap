@@ -1,8 +1,6 @@
 /**
  * scoreboard.js — Lap scoreboard panel.
  *
- * Mirrors styles/gauge_lap_scoreboard.py
- *
  * data keys: lap_num, total_laps, lap_elapsed, best_so_far (number | null)
  * theme keys: bg, bgEdge, text, label, fillPos, fillLo, fillHi
  */
@@ -22,8 +20,7 @@ const GaugeScoreboard = {
     // NOTE: delta color-coding intentionally differs by gauge type (2-tier,
     // no neutral band, here — vs. delta.js's 3-tier +/-0.10 band, splits.js's
     // 3-tier +/-0.01 band, and multiline.js/sector_bar.js's 4-tier scheme).
-    // Matches styles/gauge_lap_scoreboard.py exactly — keep in sync with it,
-    // do not unify across files without updating the Python mirror too.
+    // Deliberate: do not unify across files.
     let deltaTxt, deltaCol;
     const liveDelta = data.delta_time;
     if (liveDelta != null) {

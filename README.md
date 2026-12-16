@@ -169,14 +169,14 @@ Click **+ Export** on the lap or session you want, then go to the **Export tab**
 ### Export
 - **Scope**: This Lap, Fastest Lap, All Laps (one file per lap), or Full Session
 - GPU-accelerated encoding with auto-detection: NVENC (NVIDIA) · AMF (AMD) · QSV (Intel) · libx264 (CPU fallback)
-- Adjustable quality (CRF) or a fixed bitrate, output size (e.g. 1080p from 4K) and frame rate, and parallel worker count
+- Adjustable quality (CRF) or a fixed bitrate, output size (e.g. 1080p from 4K) and frame rate
 - Rendering is done by FFmpeg in one pass from your original clips — about 4-5× faster than earlier versions on 2.7K footage, with no intermediate file
 - The export queue is kept between runs
 - Configurable pre/post lap padding
 - Progress bar and log output per render job
 
 ### Extensibility
-- Gauge styles are small plugins: a Python renderer for the export plus a JavaScript twin for the live preview (see [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-gauge-style)); a test fails if either side, or its editor entry, is missing
+- Each gauge is one Canvas renderer, drawing the editor preview, in-app playback and the exported video alike, so what you see is what you export (see [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-gauge-style))
 - All styles receive theme colour tokens, so a new style supports every theme with no extra work
 
 ---

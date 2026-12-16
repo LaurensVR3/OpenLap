@@ -10,7 +10,7 @@
  *   w, h — pixel dimensions of this gauge's canvas region
  */
 
-// ── Theme colours (mirrors overlay_themes.py) ─────────────────────────────────
+// ── Theme colours ─────────────────────────────────────────────────────────────
 const THEMES = {
   Dark: {
     bg:       'rgba(13, 18, 31, 0.74)',
@@ -130,7 +130,6 @@ function roundRect(ctx, x, y, w, h, r) {
 
 /**
  * Fill a rounded pill background with a thin border.
- * Mirrors the FancyBboxPatch used in all matplotlib gauges.
  */
 function drawBackground(ctx, w, h, theme) {
   const pad = Math.max(2, Math.round(w * 0.02));
@@ -169,7 +168,6 @@ function drawAccentBar(ctx, w, h, color) {
 
 /**
  * Shrink a font size so `text` rendered at that size does not exceed maxWidthPx.
- * Mirrors fit_text_to_width() in overlay_utils.py.
  *
  * Sets ctx.font as a side effect (to fontSizePx) so ctx.measureText reflects the
  * candidate size; caller must re-set ctx.font with the returned size before drawing.

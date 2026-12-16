@@ -125,8 +125,6 @@ FFPROBE_BIN = _find_bin('ffprobe')
 datas = [
     # Frontend (HTML/CSS/JS)
     (str(HERE / 'frontend'), 'frontend'),
-    # Style plugins (matplotlib gauge renderers for video export)
-    (str(HERE / 'styles'), 'styles'),
 ]
 
 if _pw_mod is not None:
@@ -174,24 +172,6 @@ for _bin in (FFMPEG_BIN, FFPROBE_BIN):
 # PyInstaller cannot automatically detect dynamically-imported modules.
 # Include all style plugins and data loaders referenced at runtime.
 hidden_imports = [
-    # Style plugins (loaded by style_registry.py via importlib)
-    'styles.gauge_bar',
-    'styles.gauge_compare',
-    'styles.gauge_delta',
-    'styles.gauge_dial',
-    'styles.gauge_gmeter',
-    'styles.gauge_image',
-    'styles.gauge_info',
-    'styles.gauge_lap_scoreboard',
-    'styles.gauge_lean',
-    'styles.gauge_line',
-    'styles.gauge_multiline',
-    'styles.gauge_numeric',
-    'styles.gauge_sector_bar',
-    'styles.gauge_splits',
-    'styles.map_circuit',
-    'styles.map_progress',
-    'styles.map_zoomed',
     # Data loaders
     'racebox_data',
     'aim_data',
@@ -203,9 +183,6 @@ hidden_imports = [
     # Multiprocessing support
     'multiprocessing.pool',
     'multiprocessing.managers',
-    # Matplotlib backends (headless)
-    'matplotlib',
-    'matplotlib.backends.backend_agg',
     # Misc runtime imports
     'numpy',
     'pandas',
@@ -267,6 +244,9 @@ a = Analysis(
         'IPython',
         'notebook',
         'pytest',
+        # Gauges are drawn by the frontend's Canvas renderers; nothing uses
+        # matplotlib, though pandas and scipy name it as an optional import.
+        'matplotlib', 'mpl_toolkits',
     ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,

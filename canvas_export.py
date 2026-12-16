@@ -1,12 +1,11 @@
 """
-canvas_export.py — Draw export overlays with the editor's Canvas renderers.
-==========================================================================
-PROTOTYPE (branch proto/canvas-export). The export normally draws every
-gauge a second time, with the matplotlib style plugins in styles/, in a pool
-of worker processes, at 130–215 ms per frame per process at 2.7K. The
-Canvas renderers the editor preview already uses (frontend/js/gauges/) draw
-the same gauges in 1–3 ms. Here they draw the export as well, in a webview
-page:
+canvas_export.py — Draw export overlays with the app's Canvas renderers.
+=========================================================================
+The gauges in an exported video are drawn by the same Canvas renderers as
+the Overlay editor and the Analysis player (frontend/js/gauges/), so the
+export looks exactly like what was watched in the app. They draw a 2.7K
+frame's gauges in 1–3 ms (the matplotlib plugins this replaced took
+130–215 ms per frame per process). They run in a hidden window of the app:
 
     Python (this module)                     webview (canvas_export.js + workers)
     ─────────────────────                    ────────────────────────────────────
@@ -47,7 +46,13 @@ from typing import Callable, List, Optional
 
 logger = logging.getLogger(__name__)
 
-_FRONTEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frontend')
+import sys
+
+_FRONTEND = os.path.join(getattr(sys, '_MEIPASS', None)        # a PyInstaller build
+                         or os.path.dirname(os.path.abspath(__file__)), 'frontend')
+# How long the page may take to open and ask for its first frames; after
+# that an export fails with a message instead of waiting for frames.
+STARTUP_TIMEOUT_S = 45.0
 # Every gauge renderer except image.js (Image gauges are drawn in Python).
 GAUGE_SCRIPTS = ['base.js', 'numeric.js', 'info.js', 'scoreboard.js', 'bar.js', 'line.js',
                  'delta.js', 'compare.js', 'multiline.js', 'splits.js', 'sector_bar.js',
@@ -96,7 +101,18 @@ class _Batch:
         each frame before taking the next (they share one buffer). Batches
         must be taken in submission order: a frame carries only the gauges
         that changed since the one before."""
-        if not self.done.wait(timeout):
+        import time
+        deadline = time.monotonic() + timeout
+        while not self.done.wait(0.5):
+            r = self.renderer
+            if (r._page_seen is None and r._opened_at is not None
+                    and time.monotonic() - r._opened_at > STARTUP_TIMEOUT_S):
+                raise CanvasRenderError(
+                    'The export window did not start, so the gauges could not be drawn. '
+                    'Restart OpenLap and try again; see the log for details.')
+            if time.monotonic() > deadline:
+                break
+        if not self.done.is_set():
             raise CanvasRenderError('The export page stopped drawing frames '
                                     f'({self.left} of batch {self.seq} never arrived).')
         if self.error:
@@ -130,6 +146,8 @@ class CanvasRenderer:
         self._tiles = {}                           # gauge idx → tile dict
         self._window = None
         self._server = None
+        self._opened_at = None                     # monotonic time the page was opened
+        self._page_seen = None                     # ... and it first asked for frames
         self.closed = False
 
     # ── lifecycle ─────────────────────────────────────────────────────────
@@ -147,10 +165,19 @@ class CanvasRenderer:
             if os.environ.get('CANVAS_WORKERS'):
                 url += f"&workers={int(os.environ['CANVAS_WORKERS'])}"
             logger.info('canvas export: opening the export page')
+            import time
+            self._opened_at = time.monotonic()
             self._window = self._open_window(url) or True
 
     def close(self):
+        """Stop serving and close the page's window (the app is closing)."""
         self.closed = True
+        w, self._window = self._window, None
+        if w is not None and hasattr(w, 'destroy'):
+            try:
+                w.destroy()
+            except Exception:
+                logger.debug('canvas export: closing the window failed', exc_info=True)
         with self._lock:
             self._lock.notify_all()
         if self._server is not None:
@@ -258,6 +285,9 @@ class CanvasRenderer:
     # ── called by the HTTP handler ────────────────────────────────────────
     def _next_batch(self, wait: float) -> Optional[dict]:
         import time
+        if self._page_seen is None:
+            self._page_seen = time.monotonic()
+            logger.info('canvas export: page ready after %.1f s', self._page_seen - (self._opened_at or self._page_seen))
         deadline = time.monotonic() + wait
         with self._lock:
             while not self._queue and not self.closed:
@@ -365,11 +395,6 @@ _APP_RENDERER: Optional[CanvasRenderer] = None
 _APP_LOCK = threading.Lock()
 
 
-def enabled() -> bool:
-    """Prototype switch: OPENLAP_CANVAS_EXPORT=1 draws exports with Canvas."""
-    return os.environ.get('OPENLAP_CANVAS_EXPORT', '') not in ('', '0')
-
-
 def app_renderer() -> CanvasRenderer:
     """The app-wide renderer, in a hidden window of the running app."""
     global _APP_RENDERER
@@ -381,3 +406,13 @@ def app_renderer() -> CanvasRenderer:
                                              width=400, height=300)
             _APP_RENDERER = CanvasRenderer(open_window)
         return _APP_RENDERER
+
+
+def shutdown():
+    """Close the app's export window, if one was opened: called when the
+    main window closes, so a hidden window does not keep the app running."""
+    global _APP_RENDERER
+    with _APP_LOCK:
+        r, _APP_RENDERER = _APP_RENDERER, None
+    if r is not None:
+        r.close()

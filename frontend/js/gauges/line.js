@@ -1,8 +1,6 @@
 /**
  * line.js — Area chart of channel history with value readout.
  *
- * Mirrors styles/gauge_line.py
- *
  * data keys: value, history_vals, label, unit, min_val, max_val, symmetric, channel
  * theme keys: bg, bgEdge, track, fillPos, fillNeg, fillLo, fillHi, label, unit
  */
@@ -49,9 +47,8 @@ const GaugeLine = {
       lineCol = value >= 0 ? theme.fillPos : theme.fillNeg;
     } else {
       const frac = Math.max(0, Math.min(1, (value - mn) / rng));
-      // NOTE: 0.80 intentionally differs from bar.js (0.75, matching
-      // styles/gauge_bar.py) — keep consistent with dial.js/compare.js,
-      // don't unify across gauge types without checking each Python mirror.
+      // NOTE: 0.80 intentionally differs from bar.js (0.75) — keep
+      // consistent with dial.js/compare.js, don't unify across gauge types.
       lineCol = frac > 0.80 ? theme.fillHi : theme.fillLo;
     }
 

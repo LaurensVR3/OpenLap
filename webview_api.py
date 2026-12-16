@@ -390,8 +390,6 @@ class WebviewAPI:
                 self._config.encoder = str(data['encoder'])
             if 'crf' in data:
                 self._config.crf = int(data['crf'])
-            if 'workers' in data:
-                self._config.workers = int(data['workers'])
             if 'speed_unit' in data:
                 self._config.speed_unit = str(data['speed_unit'])
             if 'output_height' in data:
@@ -1833,7 +1831,7 @@ class WebviewAPI:
             list(ex.map(_process, sessions))
 
     def _run_export_bg(self, params: dict) -> None:
-        from export_runner import run_export, export_workers
+        from export_runner import run_export
 
         def log_cb(msg):
             self._push('export_log', message=msg)
@@ -1844,7 +1842,6 @@ class WebviewAPI:
         def done_cb(ok, msg=''):
             self._push('export_done', ok=ok, message=msg)
 
-        _workers = export_workers(params.get('workers', 0))
         _crf     = max(0, min(int(params.get('crf', 18)), 51))
         try:
             run_export(
@@ -1853,7 +1850,6 @@ class WebviewAPI:
                 export_path       = params.get('export_path', ''),
                 encoder           = params.get('encoder', 'libx264'),
                 crf               = _crf,
-                workers           = _workers,
                 padding           = params.get('padding', 5.0),
                 is_bike           = params.get('is_bike', False),
                 show_map          = params.get('show_map', True),

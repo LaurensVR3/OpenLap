@@ -1,8 +1,6 @@
 /**
  * multiline.js — Multi-channel overlaid line chart with legend.
  *
- * Mirrors styles/gauge_multiline.py
- *
  * data keys: multi_channels (list of {channel, label, unit, values, value, min_val, max_val, symmetric, color_idx})
  */
 
@@ -15,9 +13,7 @@ const GAUGE_COLOURS = [
 // NOTE: delta color-coding intentionally differs by gauge type (4-tier
 // purple/green/yellow/red here — vs. delta.js's 3-tier +/-0.10 band,
 // scoreboard.js's 2-tier/no-neutral-band, splits.js's 3-tier +/-0.01 band).
-// Matches styles/gauge_multiline.py's _delta_colour exactly — keep in sync
-// with it (and sector_bar.js, which shares this scheme), do not unify across
-// files without updating the Python mirror too.
+// Shared with sector_bar.js; do not unify with the other schemes.
 function _multilineColour(entry) {
   if (entry.channel === 'delta_time') {
     const v = entry.value ?? 0;
@@ -157,8 +153,7 @@ const GaugeMultiline = {
       // Format value via the shared formatter so this legend inherits the
       // same lap_time/delta_time/lean special-casing and the same
       // thousands-separator behaviour (>=10000, per fmtValue) as every other
-      // gauge and its Python mirror (styles/gauge_multiline.py), instead of a
-      // hand-rolled duplicate that had drifted from both.
+      // gauge, instead of a hand-rolled duplicate that had drifted.
       let valStr = GaugeBase.fmtValue(value, entry.channel);
       if (unit) valStr += '\u202f' + unit;
 

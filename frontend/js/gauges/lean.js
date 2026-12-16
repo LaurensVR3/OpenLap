@@ -1,8 +1,6 @@
 /**
  * lean.js — Motorcycle lean angle visualisation.
  *
- * Mirrors styles/gauge_lean.py
- *
  * data keys: value (degrees, positive = right), label, unit, min_val, max_val
  */
 const GaugeLean = {
@@ -16,7 +14,7 @@ const GaugeLean = {
     const sc  = Math.sqrt((w / 140) * (h / 180));
     const dim = Math.min(w, h);
 
-    // Background circle (same as matplotlib: Circle with radius=0.98 of axis)
+    // Background circle, radius 0.98 of the box
     const cx = w * 0.5;
     const cy = h * 0.5;
     const R  = Math.min(w, h) * 0.5 * 0.96;
@@ -60,7 +58,7 @@ const GaugeLean = {
     ctx.lineWidth   = Math.max(2.5, 4.0 * sc);
     ctx.lineCap     = 'round';
     ctx.beginPath();
-    ctx.moveTo(-0.04 * bScale, -(-0.30) * bScale);   // flip y: matplotlib y-up, canvas y-down
+    ctx.moveTo(-0.04 * bScale, -(-0.30) * bScale);   // shape defined y-up; canvas is y-down
     ctx.lineTo(-0.04 * bScale, -(0.28) * bScale);
     ctx.stroke();
 

@@ -25,70 +25,19 @@ def api(tmp_config_dir):
     return WebviewAPI()
 
 
-# ── workers / crf clamping ────────────────────────────────────────────────────
+# ── crf clamping ──────────────────────────────────────────────────────────────
 
 class TestExportParamClamping:
-    """
-    _run_export_bg clamps workers to [1, cpu_count] and crf to [0, 51]
-    before passing them to run_export.  Verify the clamping values.
-    """
+    """_run_export_bg clamps crf to [0, 51] before passing it to run_export."""
 
-    def _clamped(self, raw_workers, raw_crf):
-        """Replicate the clamping logic from _run_export_bg."""
-        workers = max(1, min(int(raw_workers), os.cpu_count() or 4))
-        crf     = max(0, min(int(raw_crf), 51))
-        return workers, crf
-
-    def test_zero_workers_becomes_one(self):
-        w, _ = self._clamped(0, 18)
-        assert w == 1
-
-    def test_negative_workers_becomes_one(self):
-        w, _ = self._clamped(-5, 18)
-        assert w == 1
-
-    def test_excessive_workers_clamped_to_cpu_count(self):
-        w, _ = self._clamped(99999, 18)
-        assert w <= (os.cpu_count() or 4)
-
-    def test_normal_workers_unchanged(self):
-        w, _ = self._clamped(4, 18)
-        assert w == 4
-
-    def test_negative_crf_becomes_zero(self):
-        _, c = self._clamped(4, -10)
-        assert c == 0
-
-    def test_crf_above_51_clamped(self):
-        _, c = self._clamped(4, 99)
-        assert c == 51
-
-    def test_normal_crf_unchanged(self):
-        _, c = self._clamped(4, 23)
-        assert c == 23
-
-    def test_clamping_applied_in_run_export_bg(self, api, tmp_config_dir):
-        """The actual _run_export_bg passes clamped values to run_export."""
-        received = {}
-
-        def fake_run_export(**kwargs):
-            received['workers'] = kwargs['workers']
-            received['crf']     = kwargs['crf']
-
-        with patch('webview_api.run_export', side_effect=fake_run_export,
-                   create=True):
-            # Patch the import inside the method
-            with patch('export_runner.run_export', side_effect=fake_run_export):
-                api._run_export_bg({
-                    'items':       [],
-                    'workers':     0,      # should become 1
-                    'crf':         99,     # should become 51
-                    'export_path': '',
-                })
-
-        # If the patch didn't intercept (empty items exits early), that's fine —
-        # what matters is workers/crf are valid when run_export is called with data.
-        # The unit test above verifies the formula; this is an integration smoke test.
+    def test_crf_is_clamped(self, api, tmp_config_dir):
+        received = []
+        with patch('export_runner.run_export', side_effect=lambda **kw: received.append(kw['crf'])):
+            api._run_export_bg({'items': [], 'crf': 99, 'export_path': ''})
+            api._run_export_bg({'items': [], 'crf': -10, 'export_path': ''})
+            api._run_export_bg({'items': [], 'crf': 23, 'export_path': ''})
+        assert received == [51, 0, 23]
+        assert 'workers' not in api.get_config()     # gauges are drawn by the export window
 
 
 # ── Config save/load round-trip ───────────────────────────────────────────────

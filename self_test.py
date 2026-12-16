@@ -30,15 +30,14 @@ def _check_imports(modules: list) -> dict:
     return failed
 
 
-def _check_styles(expected: list) -> dict:
-    """style_registry discovers plugins by listing the bundled styles/ folder,
-    separately from how the import check above reaches them, so check that
-    route found every style module too."""
-    import style_registry
-    style_registry._load_all()
-    loaded = sorted(mod.__name__ for mod in style_registry._cache.values())
-    missing = sorted(set(expected) - set(loaded))
-    return {'loaded': loaded, 'missing': missing}
+def _check_export_page() -> dict:
+    """The export draws its gauges with the frontend's Canvas renderers,
+    served from the bundled frontend/ folder by canvas_export: check every
+    script that page loads is there."""
+    import canvas_export
+    missing = sorted(s for s in canvas_export._SCRIPTS
+                     if not os.path.isfile(os.path.join(canvas_export._FRONTEND, 'js', *s.split('/'))))
+    return {'frontend': canvas_export._FRONTEND, 'missing': missing}
 
 
 def _check_ffmpeg() -> dict:
@@ -73,10 +72,10 @@ def run(argv: list) -> int:
     ok = not report['failed_imports']
 
     try:
-        report['styles'] = _check_styles([m for m in modules if m.startswith('styles.')])
-        ok = ok and not report['styles']['missing']
+        report['export_page'] = _check_export_page()
+        ok = ok and not report['export_page']['missing']
     except Exception as e:
-        report['styles'] = {'error': repr(e)}
+        report['export_page'] = {'error': repr(e)}
         ok = False
 
     if report['frozen']:

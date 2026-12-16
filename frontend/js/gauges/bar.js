@@ -1,8 +1,6 @@
 /**
  * bar.js — Horizontal fill bar gauge with sparkline.
  *
- * Mirrors styles/gauge_bar.py
- *
  * data keys: value, history_vals, label, unit, min_val, max_val, symmetric, channel
  * theme keys: bg, bgEdge, track, fillPos, fillNeg, fillLo, fillHi, label, trace
  */
@@ -85,9 +83,8 @@ const GaugeBar = {
       ctx.stroke();
     } else {
       const frac  = Math.max(0, Math.min(1, (value - mn) / rng));
-      // NOTE: 0.75 matches styles/gauge_bar.py's own "hot" threshold, but
-      // intentionally differs from dial.js/line.js/compare.js (0.80) — keep
-      // in sync with the Python mirror, don't unify across gauge types.
+      // NOTE: 0.75 is the bar's own "hot" threshold and intentionally
+      // differs from dial.js/line.js/compare.js (0.80) — don't unify.
       fillCol = frac < 0.75 ? theme.fillLo : theme.fillHi;
       ctx.fillStyle   = fillCol;
       ctx.globalAlpha = 0.9;

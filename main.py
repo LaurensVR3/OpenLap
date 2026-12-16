@@ -12,13 +12,6 @@ import os
 import sys
 from pathlib import Path
 
-import matplotlib
-# Force the headless Agg backend before any other import can trigger matplotlib's
-# default backend auto-selection (which may pick a GUI toolkit backend that isn't
-# available in a windowless/Linux environment). Every styles/*.py module also sets
-# this, but setting it here first avoids relying on import order.
-matplotlib.use('Agg')
-
 
 def _setup_logging() -> None:
     log_dir = Path.home() / '.openlap' / 'logs'
@@ -146,6 +139,10 @@ def main():
     )
 
     api.set_window(window)
+    # The export draws its gauges in a hidden window (canvas_export); close it
+    # with the main window, or it would keep the app running unseen.
+    import canvas_export
+    window.events.closed += canvas_export.shutdown
         
     # KEEP DEBUG BACKENDS ACTIVE BUT DISABLE AUTOMATIC POPUPS
     # This leaves F12 and right-click functional without forcing the inspector open on startup

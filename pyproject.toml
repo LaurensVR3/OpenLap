@@ -13,7 +13,6 @@ license = {text = "GPL-3.0-or-later"}
 dependencies = [
     "numpy>=1.24",
     "scipy>=1.10",
-    "matplotlib>=3.7",
     "Pillow>=10.0",
     "pandas>=2.0",
     "pywebview>=5.0",
@@ -46,9 +45,9 @@ openlap = "main:main"
 [tool.setuptools.dynamic]
 version = {attr = "_version.__version__"}
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["styles*"]
+[tool.setuptools]
+# An app, not a library: run from the source tree or the packaged build.
+packages = []
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
