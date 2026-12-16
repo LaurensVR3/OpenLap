@@ -93,3 +93,19 @@ Goal (2026-12-15): watching a lap with its telemetry inside OpenLap is good enou
 - [ ] **Unverified inputs** — MoTeC time read as local: still unverifiable, the only MoTeC file at hand (`Testing Bennett.ld`) has no GPS time channel to check against; DJI/Insta360 telemetry (above).
 - [ ] **Distribution** — Chromium is no longer bundled (−390 MB): RaceBox login drives the installed Microsoft Edge, with Settings' one-off Chromium download as fallback. Left: ffmpeg/ffprobe are the 200 MB "full" builds each (an "essentials" build would halve them, once its encoders are checked: NVENC/QSV/AMF, x264/x265, ProRes); Windows-only releases (the macOS spec from PR #22 has no release job); unsigned installer triggers SmartScreen (needs a code-signing certificate).
 - [x] **Split the two largest files** — `webview_api.py` (2,480 lines) is now the core (window, config, overlay, export, video server: 350) plus one mixin per feature (`api_sessions`, `api_laps`, `api_sync`, `api_racebox`, `api_system`) and `api_common`; `editor.js` (2,530) lost its gauge property panel to `pages/editor_props.js` (2,110 + 460). The rest of `editor.js` shares one closure's state (layout, selection, live preview); splitting it further means passing that state around.
+
+## OpenLap 2.0 (branch `feature/openlap-2`)
+
+Tauri 2 shell + React UI over the same Python backend (2026-12-16).
+
+- [x] Shell: sidebar, title bar with background-work indicator, Ctrl+K palette (go anywhere, sessions, scan, RaceBox, export the queue), light/dark/system theme, design system at `#/design`.
+- [x] Data Management: sessions and tracks, filters, session detail (overview, video sync with Mark and auto-sync, laps & sectors on the map, extra data / second file, notes), queue export (gauges only when there is no video).
+- [x] Telemetry: player with overlay, reference video, lap and corner tables, stacked traces, track map, keyboard.
+- [x] Video Workspace: overlay editor (drag, resize with snapping, undo/redo, presets, every gauge type's settings) over the player; export panel with the queue.
+- [x] Settings: folders, auto-sync, export quality, RaceBox, AIM reader, updates.
+- [x] Packaging: `scripts/build_app.py` → `dist/OpenLap-2` (app + PyInstaller backend in `resources/backend`); passes `smoke_test_build.py` with `--export`; release workflow and installer build from it.
+- [ ] **First release from CI** — `release.yml` has not run the 2.0 build yet (Rust + Tauri on the runner): push a pre-release tag (e.g. `v2.0.0-rc1`) and check the zip and installer, then make the export smoke test blocking.
+- [ ] **Version** — `_version.py`, `package.json`, `src-tauri/Cargo.toml` and `tauri.conf.json` all say `2.0.0-dev`; set them for the release (the installer takes the tag's).
+- [ ] **macOS / Linux packages** — `build_app.py` lays out the Windows folder; a macOS `.app` needs the backend in `Contents/Resources/resources/backend` and signing.
+- [ ] **Screenshots** in `docs/` still show 0.x.
+- [ ] **Cutover** — remove `frontend/` (the old UI), `OPENLAP_LEGACY_UI`, `legacy_compat.js`, pywebview and `PywebviewHost` once 2.0 has replaced 0.x; the engine copies in `frontend/js` and their parity test go with it.
