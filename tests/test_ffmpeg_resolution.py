@@ -73,7 +73,8 @@ class TestToolPath:
         root = pathlib.Path(__file__).resolve().parent.parent
         offenders = []
         for name in ('video_renderer.py', 'auto_sync.py', 'session_scanner.py',
-                     'webview_api.py'):
+                     'webview_api.py', 'api_common.py', 'api_sessions.py', 'api_laps.py',
+                     'api_sync.py', 'api_racebox.py', 'api_system.py'):
             for i, line in enumerate((root / name).read_text(encoding='utf-8').splitlines(), 1):
                 if line.lstrip().startswith('#'):
                     continue
@@ -217,6 +218,6 @@ class TestCheckEncodersUsesTheNoConsoleWrapper:
         """Bare subprocess.run flashes console windows on Windows, which the
         rest of the codebase avoids via utils._run."""
         import pathlib
-        src = (pathlib.Path(__file__).resolve().parent.parent / 'webview_api.py').read_text(encoding='utf-8')
+        src = (pathlib.Path(__file__).resolve().parent.parent / 'api_system.py').read_text(encoding='utf-8')
         body = src[src.index('def check_encoders'):src.index('# ── About')]
         assert 'subprocess.run' not in body

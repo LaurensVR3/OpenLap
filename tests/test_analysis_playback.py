@@ -4,6 +4,7 @@ import shutil
 
 import pytest
 
+import api_common
 import webview_api
 from video_renderer import VideoInfo
 
@@ -40,7 +41,7 @@ def clips(tmp_path, monkeypatch):
 def test_clips_are_laid_end_to_end(api, clips):
     paths, _ = clips
     for p in paths:
-        webview_api._register_known_video_path(p)
+        api_common._register_known_video_path(p)
     tl = api.get_video_timeline(paths)
     assert [c['start'] for c in tl['clips']] == pytest.approx([0.0, 409.1, 818.3])
     assert tl['duration'] == pytest.approx(975.3)
@@ -50,7 +51,7 @@ def test_clips_are_laid_end_to_end(api, clips):
 def test_each_clip_is_probed_once(api, clips):
     paths, calls = clips
     for p in paths:
-        webview_api._register_known_video_path(p)
+        api_common._register_known_video_path(p)
     api.get_video_timeline(paths)
     api.get_video_timeline(paths)
     assert len(calls) == 3
@@ -60,8 +61,8 @@ def test_a_video_the_app_does_not_know_is_not_read_and_ends_the_timeline(api, cl
     """Page script must not get any file it names probed or served; and every
     clip after a missing one would start at the wrong time, so none follow."""
     paths, calls = clips
-    webview_api._register_known_video_path(paths[0])
-    webview_api._register_known_video_path(paths[2])
+    api_common._register_known_video_path(paths[0])
+    api_common._register_known_video_path(paths[2])
     tl = api.get_video_timeline(paths)
     assert [c['path'] for c in tl['clips']] == [paths[0]]
     assert paths[1] not in calls

@@ -38,10 +38,10 @@ OpenLap is a **PyWebView desktop app**: Python is the backend, a vanilla-JS/HTML
 
 Two channels:
 
-1. **JS → Python (RPC):** `await window.pywebview.api.method_name(args)` — every public method on `WebviewAPI` (in `webview_api.py`) is callable from JS. Return values must be JSON-serialisable.
+1. **JS → Python (RPC):** `await window.pywebview.api.method_name(args)` — every public method on `WebviewAPI` (`webview_api.py`, which mixes in one class per feature: `api_sessions`, `api_laps`, `api_sync`, `api_racebox`, `api_system`) is callable from JS. Return values must be JSON-serialisable.
 2. **Python → JS (push events):** `WebviewAPI._push(event_type, **payload)` calls `window.evaluate_js(...)` to fire a `CustomEvent('openlap', {detail})` that JS listens for with `window.addEventListener('openlap', ...)`.
 
-Video playback uses a third channel: a local HTTP server (`_VideoFileHandler` in `webview_api.py`) on a random port that serves local video and image files with HTTP range support — only extensions in `session_scanner.VIDEO_EXTENSIONS`/`IMAGE_EXTENSIONS`, and only paths the app registered (scanned, assigned, picked in a dialog, or used by a layout). JS gets the port via `get_video_server_port()` and builds URLs like `http://127.0.0.1:{port}/?f={encodedPath}`.
+Video playback uses a third channel: a local HTTP server (`_VideoFileHandler` in `api_common.py`) on a random port that serves local video and image files with HTTP range support — only extensions in `session_scanner.VIDEO_EXTENSIONS`/`IMAGE_EXTENSIONS`, and only paths the app registered (scanned, assigned, picked in a dialog, or used by a layout). JS gets the port via `get_video_server_port()` and builds URLs like `http://127.0.0.1:{port}/?f={encodedPath}`.
 
 ### One gauge renderer
 

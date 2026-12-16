@@ -480,7 +480,7 @@ class TestVideoOverrideSurvivesRescan:
     VIDEO = r'C:\Videos\clip.mp4'
 
     def test_cached_sessions_apply_the_override(self, api, monkeypatch):
-        monkeypatch.setattr('webview_api.load_scan_cache', lambda: {'sessions': [
+        monkeypatch.setattr('api_sessions.load_scan_cache', lambda: {'sessions': [
             {'csv_path': self.CSV, 'source': 'RaceBox', 'video_paths': [], 'matched': False},
         ]})
         api.assign_video(self.CSV, self.VIDEO)
@@ -492,7 +492,7 @@ class TestVideoOverrideSurvivesRescan:
         assert session['video_override'] is True
 
     def test_cached_sessions_report_no_override_once_unassigned(self, api, monkeypatch):
-        monkeypatch.setattr('webview_api.load_scan_cache', lambda: {'sessions': [
+        monkeypatch.setattr('api_sessions.load_scan_cache', lambda: {'sessions': [
             {'csv_path': self.CSV, 'source': 'RaceBox', 'video_paths': [], 'matched': False},
         ]})
         api.assign_video(self.CSV, self.VIDEO)
@@ -708,7 +708,7 @@ def test_export_params_carry_output_options():
 
 class TestUpdateCheck:
     def test_version_comparison(self):
-        from webview_api import _version_tuple
+        from api_common import _version_tuple
         assert _version_tuple('v0.3.10') > _version_tuple('0.3.9')
         assert _version_tuple('0.4.0') > _version_tuple('0.3.3-dev')
         assert not _version_tuple('v0.3.3') > _version_tuple('0.3.3')

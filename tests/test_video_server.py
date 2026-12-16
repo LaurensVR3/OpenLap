@@ -25,7 +25,7 @@ import pytest
 if 'webview' not in sys.modules:
     sys.modules['webview'] = MagicMock()
 
-from webview_api import (
+from api_common import (
     _VideoFileHandler, _ALLOWED_MEDIA_EXTENSIONS, _ThreadingHTTPServer,
     _register_known_video_path,
 )

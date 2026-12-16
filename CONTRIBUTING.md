@@ -33,7 +33,7 @@ CI (`.github/workflows/test.yml`) runs all of these on Windows and Linux for eve
 
 ```
 main.py               entry point, freeze_support for multiprocessing
-webview_api.py        every public method here is callable from JS
+webview_api.py        every public method here (and in its api_*.py mixins) is callable from JS
 auto_sync.py          background video-telemetry sync detection (cross-correlation)
 app_config.py         AppConfig dataclass — persisted to ~/.openlap/config.json
 frontend/             vanilla JS + HTML, no build step

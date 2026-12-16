@@ -27,6 +27,8 @@ export function loadState() {
   globalThis.State = new Function(`${code}; return State;`)();
 }
 
+const PAGE_DEPS = { 'pages/editor.js': ['pages/editor_props.js'] };
+
 /**
  * Load a page IIFE (e.g. 'pages/export.js').
  * Expects globalThis.State / API / Router to already be set.
@@ -36,6 +38,10 @@ export function loadPage(relPath) {
   // Shared modules the pages use as globals, as index.html loads them.
   loadLiveData();
   loadClipTimeline();
+  // A page's own companion scripts, loaded before it as in index.html.
+  for (const dep of PAGE_DEPS[relPath] || []) {
+    new Function(readFileSync(resolve(JS_ROOT, dep), 'utf8'))();
+  }
   const code = readFileSync(resolve(JS_ROOT, relPath), 'utf8');
   new Function(code)();
 }
