@@ -24,7 +24,7 @@ pyinstaller OpenLap.spec --clean -y
 
 # Verify a build can import every module and dependency
 # (PyInstaller silently omits anything not installed; CI runs this after building)
-python scripts/smoke_test_build.py --extra racebox-download -- dist/OpenLap/OpenLap.exe
+python scripts/smoke_test_build.py -- dist/OpenLap/OpenLap.exe
 python scripts/smoke_test_build.py -- python main.py      # same check from source
 ```
 

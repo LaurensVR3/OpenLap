@@ -59,7 +59,6 @@ describe('Settings page — mount/unmount race', () => {
         racebox_path: '', aim_path: '', motec_path: '', gpx_path: '', vbox_path: '',
         video_path: '', export_path: '',
       })),
-      raceboxPlaywrightStatus: vi.fn(async () => ({ playwright: false, chromium: false })),
       aimDllStatus:            vi.fn(async () => ({ found: false, path: '' })),
       getAboutInfo:            vi.fn(async () => ({ version: '0.0.0', python: '3.x', config: '' })),
     });

@@ -143,6 +143,8 @@ def main():
     # with the main window, or it would keep the app running unseen.
     import canvas_export
     window.events.closed += canvas_export.shutdown
+    import racebox_downloader     # likewise the racebox.pro window
+    window.events.closed += racebox_downloader.shutdown
         
     # KEEP DEBUG BACKENDS ACTIVE BUT DISABLE AUTOMATIC POPUPS
     # This leaves F12 and right-click functional without forcing the inspector open on startup

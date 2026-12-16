@@ -72,9 +72,8 @@ def test_dependency_modules_use_import_names_not_distribution_names():
 
 
 def test_dependency_modules_include_requested_extras():
-    assert 'requests' not in smoke_test_build.dependency_modules([])
-    assert {'requests', 'playwright'} <= set(
-        smoke_test_build.dependency_modules(['racebox-download']))
+    assert 'PyInstaller' not in smoke_test_build.dependency_modules([])
+    assert 'PyInstaller' in smoke_test_build.dependency_modules(['package'])
 
 
 # ── check_build_deps extras ────────────────────────────────────────────────────

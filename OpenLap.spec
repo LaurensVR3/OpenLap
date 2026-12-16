@@ -11,12 +11,6 @@
 # Requires:
 #   - ffmpeg / ffprobe placed next to this spec (.exe on Windows) or on PATH
 #   - All Python deps installed in the active environment
-#
-# Playwright is optional: it is only needed for the RaceBox cloud download.
-# Without it the build still succeeds and everything else works — see the
-# warning printed at build time.
-#
-# RaceBox login uses the installed Microsoft Edge; no browser is bundled.
 
 import json, os, shutil, sys
 from importlib.metadata import version as _pkg_version
@@ -30,22 +24,6 @@ EXE_EXT = '.exe' if IS_WIN else ''
 _ver_ns = {}
 exec((HERE / '_version.py').read_text(), _ver_ns)
 APP_VERSION = _ver_ns['__version__']
-
-try:
-    import playwright as _pw_mod
-except ImportError:
-    _pw_mod = None
-
-# No browser is bundled: RaceBox login drives the installed Microsoft Edge
-# (racebox_downloader.launch_browser), on every Windows 10/11; without Edge,
-# Settings offers Playwright's own one-off Chromium download. Bundling
-# Chromium used to add ~390 MB to every build.
-if _pw_mod is None:
-    print('*' * 79)
-    print('WARNING: playwright is not installed, so this build will NOT be able to')
-    print('         download sessions from the RaceBox cloud. Everything else works.')
-    print('         To include it:  pip install "playwright==1.58.0"')
-    print('*' * 79)
 
 # ── Locate ffmpeg / ffprobe ───────────────────────────────────────────────────
 def _find_bin(name):
@@ -66,11 +44,6 @@ datas = [
     # Frontend (HTML/CSS/JS)
     (str(HERE / 'frontend'), 'frontend'),
 ]
-
-if _pw_mod is not None:
-    # Playwright — bundle the entire package including its Node.js driver
-    # so RaceBox cloud download works without any extra installs.
-    datas.append((os.path.dirname(_pw_mod.__file__), 'playwright'))
 
 # AIM / DLL files present in the project root (Windows-only; macOS and Linux
 # read XRK through libxrk, which pip installs as a normal wheel).
@@ -102,6 +75,7 @@ hidden_imports = [
     'aim_data',
     'gpx_data',
     'motec_data',
+    'racebox_downloader',
     # PyWebView internals
     'webview',
     'webview.platforms',
@@ -129,17 +103,6 @@ elif IS_MAC:
     hidden_imports += ['webview.platforms.cocoa']
 else:
     hidden_imports += ['webview.platforms.gtk']
-
-if _pw_mod is not None:
-    hidden_imports += [
-        'playwright',
-        'playwright.sync_api',
-        'playwright._impl._driver',
-        'playwright._impl._transport',
-        'playwright._impl._connection',
-        'playwright._impl._browser_type',
-        'racebox_downloader',
-    ]
 
 # ── Icon ──────────────────────────────────────────────────────────────────────
 # Windows wants .ico; macOS wants .icns and errors on an .ico. We only ship the

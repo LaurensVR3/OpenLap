@@ -267,13 +267,7 @@ pip install -e .
 
 On macOS the Cocoa backend is already pulled in via PyObjC when pywebview is installed, so no extra step is needed. If you see errors about `AppKit` or `WebKit`, make sure pywebview itself was installed successfully.
 
-For RaceBox cloud download (optional):
-
-```bash
-pip install -e ".[racebox-download]"
-```
-
-It logs in with the installed Microsoft Edge; without Edge, Settings offers a one-off Chromium download.
+RaceBox cloud download needs nothing extra: it logs in to racebox.pro in a window of the app itself.
 
 **Run**
 

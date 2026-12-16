@@ -70,20 +70,8 @@
     <!-- RaceBox cloud -->
     <section class="settings-section">
       <div class="section-title">RaceBox Cloud</div>
-      <p class="section-hint">Downloads sessions directly from racebox.pro. On first use a small login window opens — auth is saved for future downloads.</p>
-      <div id="rb-setup-wrap">
-        <div id="rb-pw-status" class="form-row" style="font-size:10px;color:var(--text3)">Checking…</div>
-        <div class="form-row" id="rb-install-row">
-          <button class="btn btn-secondary" id="rb-install-btn">Download Login Component</button>
-          <span id="rb-install-msg" class="status-msg"></span>
-        </div>
-        <div id="rb-setup-log-wrap" class="hidden" style="margin-top:6px;">
-          <textarea id="rb-setup-log" class="log-area" readonly
-                    style="height:80px;font-size:10px;"
-                    placeholder="Install log…"></textarea>
-        </div>
-      </div>
-      <div id="rb-ready-wrap" class="hidden">
+      <p class="section-hint">Downloads sessions directly from racebox.pro. The first time, a racebox.pro window opens for you to log in; the login is kept for later downloads.</p>
+      <div id="rb-ready-wrap">
         <div class="form-row">
           <button class="btn btn-secondary" id="rb-login-btn">Check Auth</button>
           <button class="btn btn-accent btn-sm" id="rb-download-btn">⬇ Download New Sessions</button>
@@ -255,59 +243,6 @@
       });
     });
 
-    // RaceBox playwright/chromium status
-    function _refreshRbStatus() {
-      API.raceboxPlaywrightStatus().then(s => {
-        const statusEl   = $('rb-pw-status');
-        const installRow = $('rb-install-row');
-        const setupWrap  = $('rb-setup-wrap');
-        const readyWrap  = $('rb-ready-wrap');
-        if (!s || !s.playwright) {
-          if (statusEl) statusEl.innerHTML = '<span style="color:var(--err)">● Browser engine not available in this build.</span>';
-          if (installRow) installRow.classList.add('hidden');
-          return;
-        }
-        if (!s.chromium) {
-          if (statusEl) statusEl.innerHTML = '<span style="color:var(--warn)">○ Login component not installed — one-time ~130 MB download of Google Chromium (headless, only used to log into racebox.pro).</span>';
-          if (installRow) installRow.classList.remove('hidden');
-          if (setupWrap)  setupWrap.classList.remove('hidden');
-          if (readyWrap)  readyWrap.classList.add('hidden');
-        } else {
-          if (statusEl) statusEl.innerHTML = '<span style="color:var(--ok)">● Login component ready'
-            + (s.browser ? ` (uses ${s.browser})` : '') + '.</span>';
-          if (installRow) installRow.classList.add('hidden');
-          if (setupWrap)  setupWrap.classList.remove('hidden');
-          if (readyWrap)  readyWrap.classList.remove('hidden');
-        }
-      }).catch(() => {});
-    }
-    _refreshRbStatus();
-
-    _unlistenFns.push(API.on('racebox_setup_log', detail => {
-      const wrap = $('rb-setup-log-wrap');
-      const ta   = $('rb-setup-log');
-      if (wrap) wrap.classList.remove('hidden');
-      if (ta)   { ta.value += (detail.message || '') + '\n'; ta.scrollTop = ta.scrollHeight; }
-    }));
-    _unlistenFns.push(API.on('racebox_setup_done', detail => {
-      const ok = detail.ok !== false;
-      _setMsg($('rb-install-msg'), detail.message || '', ok ? 'ok' : 'err');
-      const btn = $('rb-install-btn');
-      if (btn) btn.disabled = false;
-      if (ok) _refreshRbStatus();
-    }));
-
-    $('rb-install-btn').addEventListener('click', () => {
-      const btn = $('rb-install-btn');
-      if (btn) btn.disabled = true;
-      const ta = $('rb-setup-log');
-      if (ta) ta.value = '';
-      const logWrap = $('rb-setup-log-wrap');
-      if (logWrap) logWrap.classList.remove('hidden');
-      _setMsg($('rb-install-msg'), '', 'dim');
-      API.installPlaywrightChromium();
-    });
-
     // RaceBox auth check
     $('rb-login-btn').addEventListener('click', async () => {
       const btn   = $('rb-login-btn');
@@ -318,15 +253,14 @@
       btn.style.borderColor = '';
       _setMsg(msgEl, '', 'dim');
       try {
-        const result = await API.raceboxLogin('', '');
+        const result = await API.raceboxLogin();
         if (result?.ok) {
           btn.textContent       = '✓ Auth OK';
           btn.style.color       = 'var(--ok)';
           btn.style.borderColor = 'var(--ok)';
         } else {
           btn.textContent = 'Check Auth';
-          const notAvail = result?.error?.includes('Playwright') || result?.error?.includes('not available');
-          _setMsg(msgEl, result?.error || 'Not authenticated.', notAvail ? 'dim' : 'warn');
+          _setMsg(msgEl, result?.error || 'Not authenticated.', 'warn');
         }
       } catch (e) {
         btn.textContent = 'Check Auth';
@@ -386,7 +320,7 @@
       $('rb-log-wrap').classList.remove('hidden');
       _rbSetDownloading(true);
       _setMsg($('rb-login-msg'), '', 'dim');
-      _rbAppendLog('Starting download… (a browser may open for first-time login)');
+      _rbAppendLog('Starting download… (a racebox.pro window opens if you need to log in)');
       await API.downloadRaceboxSessions();
     });
 

@@ -76,8 +76,6 @@ const API = (() => {
       download_aim_dll:              () => null,
       download_racebox_sessions:     () => null,
       cancel_racebox_download:       () => null,
-      racebox_playwright_status:     () => ({ playwright: false, chromium: false }),
-      install_playwright_chromium:   () => null,
       start_auto_sync:               () => ({ queued: 0 }),
       cancel_auto_sync:              () => null,
     };
@@ -153,7 +151,7 @@ const API = (() => {
     getVideoServerPort:  ()             => call('get_video_server_port'),
     saveSessionsCache:   (sessions)     => call('save_sessions_cache', sessions),
 
-    raceboxLogin:      (email, password) => call('racebox_login', email, password),
+    raceboxLogin:      ()                => call('racebox_login'),
     checkEncoders:     ()              => call('check_encoders'),
     getAboutInfo:      ()              => call('get_about_info'),
 
@@ -167,8 +165,6 @@ const API = (() => {
     downloadAimDll:             ()                   => call('download_aim_dll'),
     downloadRaceboxSessions:    ()                   => call('download_racebox_sessions'),
     cancelRaceboxDownload:      ()                   => call('cancel_racebox_download'),
-    raceboxPlaywrightStatus:    ()                   => call('racebox_playwright_status'),
-    installPlaywrightChromium:  ()                   => call('install_playwright_chromium'),
 
     startAutoSync:              (sessions)           => call('start_auto_sync', sessions),
     cancelAutoSync:             ()                   => call('cancel_auto_sync'),
