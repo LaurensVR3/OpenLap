@@ -8,6 +8,10 @@
 # Output: dist/OpenLap/  (onedir, faster startup than onefile)
 #         dist/OpenLap.app/  (additionally, on macOS)
 #
+# With OPENLAP_BUILD=backend: dist/openlap-backend/, the Python backend of
+# the OpenLap 2.0 (Tauri) app, which runs it as `openlap-backend --serve`
+# over stdin/stdout (scripts/build_app.py builds both and puts them together).
+#
 # Requires:
 #   - ffmpeg / ffprobe placed next to this spec (.exe on Windows) or on PATH
 #   - All Python deps installed in the active environment
@@ -17,6 +21,8 @@ from importlib.metadata import version as _pkg_version
 from pathlib import Path
 
 HERE    = Path(SPECPATH)
+BACKEND = os.environ.get('OPENLAP_BUILD') == 'backend'
+NAME    = 'openlap-backend' if BACKEND else 'OpenLap'
 IS_WIN  = sys.platform == 'win32'
 IS_MAC  = sys.platform == 'darwin'
 EXE_EXT = '.exe' if IS_WIN else ''
@@ -155,12 +161,15 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='OpenLap',
+    name=NAME,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
     upx=USE_UPX,
-    console=False,          # No terminal window
+    # No terminal window. The 2.0 backend is a console program: its stdin
+    # and stdout are the channel to the app, which starts it without a
+    # window (CREATE_NO_WINDOW).
+    console=BACKEND,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
@@ -177,13 +186,13 @@ coll = COLLECT(
     strip=False,
     upx=USE_UPX,
     upx_exclude=[],
-    name='OpenLap',
+    name=NAME,
 )
 
 # ── macOS .app bundle ─────────────────────────────────────────────────────────
 # BUNDLE is a no-op on other platforms, but referencing it at all is a syntax
 # error there, so it stays behind the guard.
-if IS_MAC:
+if IS_MAC and not BACKEND:
     app = BUNDLE(
         coll,
         name='OpenLap.app',

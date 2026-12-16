@@ -63,22 +63,32 @@ jobs:
           node-version: '22'
           cache: npm
 
-      - name: Build the export page
-        run: |
-          npm ci
-          npm run build:export
+      - name: Install Node dependencies
+        run: npm ci
         shell: pwsh
 
-      - name: Build exe
-        run: pyinstaller OpenLap.spec --clean -y
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # OpenLap 2.0: the Python backend (PyInstaller) and the Tauri app
+      # (which builds the UI and the export page), put together in
+      # dist\OpenLap-2 the way the app looks for its backend.
+      - name: Build the app
+        run: python scripts/build_app.py
         shell: pwsh
 
-      # Runs the packaged exe's --self-test: imports every OpenLap module and
-      # runtime dependency inside the frozen build, checks the export page's
-      # scripts and FFmpeg shipped with it. The build step above succeeds
-      # even when a package is missing, so this is what actually catches it.
+      # Runs the app's --self-test, which runs the bundled backend's: imports
+      # every OpenLap module and runtime dependency inside the frozen build,
+      # checks the export page's scripts and FFmpeg shipped with it. The build
+      # step above succeeds even when a package is missing, so this is what
+      # actually catches it.
       - name: Smoke test packaged build
-        run: python scripts/smoke_test_build.py -- dist\OpenLap\OpenLap.exe
+        run: python scripts/smoke_test_build.py -- dist\OpenLap-2\OpenLap.exe
         shell: pwsh
 
       # A real one-second export inside the packaged build: the hidden
@@ -87,11 +97,11 @@ jobs:
       # release until it has been seen passing there.
       - name: Export test packaged build
         continue-on-error: true
-        run: python scripts/smoke_test_build.py --export -- dist\OpenLap\OpenLap.exe
+        run: python scripts/smoke_test_build.py --export -- dist\OpenLap-2\OpenLap.exe
         shell: pwsh
 
       - name: Zip release
-        run: Compress-Archive -Path dist\OpenLap\* -DestinationPath OpenLap-${{ github.ref_name }}-windows.zip
+        run: Compress-Archive -Path dist\OpenLap-2\* -DestinationPath OpenLap-${{ github.ref_name }}-windows.zip
         shell: pwsh
 
       - name: Install Inno Setup
@@ -101,7 +111,7 @@ jobs:
       - name: Build installer
         run: |
           $version = "${{ github.ref_name }}" -replace '^v', ''
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DMyAppVersion=$version installer\OpenLap.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DMyAppVersion=$version /DSourceDir=..\dist\OpenLap-2 /DTauri installer\OpenLap.iss
         shell: pwsh
 
       - name: Create GitHub Release

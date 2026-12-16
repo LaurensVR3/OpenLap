@@ -26,7 +26,9 @@ Double-click it and follow the wizard. No admin rights required — it installs 
 
 OpenLap starts automatically at the end of the wizard, and you'll find it afterwards in the Start Menu (and on your Desktop if you checked that option).
 
-> Prefer a portable, no-install copy instead? A `.zip` is also attached to each release. If you use that, extract it fully before running `OpenLap.exe` — don't run it from inside the zip — and if Windows shows a `pythonnet`/`Python.Runtime.dll` error on first launch, right-click the extracted folder → **Properties** → check **Unblock**, or run `Get-ChildItem -Recurse | Unblock-File` on it in PowerShell. This is a Windows security tag applied to downloaded/extracted files, not a bug in your files — the installer avoids it entirely, which is why it's the recommended option.
+> Prefer a portable, no-install copy instead? A `.zip` is also attached to each release. Extract it fully before running `OpenLap.exe` — don't run it from inside the zip, and keep `OpenLap.exe` next to its `resources` folder.
+>
+> OpenLap uses Microsoft Edge WebView2, which Windows 10 and 11 already have. Upgrading from 0.x? The installer replaces it in place; your settings, presets, sync offsets and export queue (in `%USERPROFILE%\.openlap`) carry over.
 
 **4. Set up your folders (Settings tab)**
 
@@ -100,20 +102,20 @@ Click **+ Export** on the lap or session you want, then go to the **Export tab**
 
 ## Troubleshooting
 
-**Sessions are not appearing in the Data tab**
+**Sessions are not appearing in Data Management**
 - Check that the correct folder is set in Settings for your data source
 - Make sure the files are the right type (`.csv` for RaceBox, `.xrk`/`.xrz`/`.drk` for AIM, `.ld` for MoTeC, `.gpx` for GPX, `.vbo` for VBOX, `.tsv`/`.uni` for Unipro)
 - Click **Scan** to force a rescan
-- AIM files also need the DLL downloaded (Settings → Download DLL)
+- AIM files also need AIM's reader downloaded (Settings → Devices and cloud)
 
 **No video matched to a session**
 - OpenLap matches by timestamp. Make sure your camera clock is roughly correct
-- Use **Browse for video…** in the Data tab to link a video manually
+- Use **Choose its video…** in Data Management to link a video manually
 - Supported video formats: anything FFmpeg can read (MP4, MOV, MTS, AVI, etc.)
 
 **Auto-sync did nothing / sync is wrong**
 - Auto-sync requires G-force data. GPX sessions do not have G-force — use manual sync instead
-- If confidence was too low the result is discarded. Use manual sync via the Align Video panel
+- If confidence was too low the result is discarded. Sync by hand in the session's **Video sync** tab
 - A manually set offset (`✓ user`) is never overwritten by auto-sync
 
 **Secondary telemetry Auto-sync found no confident match**
@@ -121,12 +123,13 @@ Click **+ Export** on the lap or session you want, then go to the **Export tab**
 - A prior failed attempt no longer blocks retrying — click **Auto-sync** again any time after fixing the underlying issue (e.g. re-exporting the file)
 
 **Export failed or produced no output**
-- Check the log in the Export tab for the specific error
+- Check the log under Video Workspace → Export for the specific error
 - Make sure the Export Folder is set in Settings and the folder actually exists
 - Try switching to the CPU encoder (libx264) if a GPU encoder fails
 
 **App crashes on launch**
-- Make sure `OpenLap.exe` and the `_internal` folder are in the same directory — never move the `.exe` on its own
+- Make sure `OpenLap.exe` and the `resources` folder are in the same directory — never move the `.exe` on its own
+- The backend's log is in `%USERPROFILE%\.openlap\logs\openlap.log`; please attach it to a bug report
 
 ---
 
@@ -139,25 +142,33 @@ Click **+ Export** on the lap or session you want, then go to the **Export tab**
 - Manual video reassignment for sessions where auto-matching doesn't find the right clip
 - Multi-clip support — a camera's chapter files are read as one recording, per camera (a second camera or a phone clip is never mixed in), with no joined copy of the footage
 - Laps timed at the start/finish line, between samples — within 1 ms of the logger's own best lap on average. GPX tracks, Unipro `.uni` files and GoPro GPS get laps found from the track itself
-- **Laps & sectors** — click on the track map (Data tab) to move the start/finish line or add sector lines; they apply to every session on that circuit and drive the Splits and Sector Bar gauges
-- **Auto-sync** (opt-in): cross-correlates video motion against G-force to detect the sync offset automatically after each scan — results appear as `~ auto` and can be confirmed or fine-tuned in the Data tab
-- Frame-accurate manual sync: step the video by its real frame rate to where the lap timer starts, press **Mark** — saves as a `✓ user` offset that auto-sync will never overwrite
-- GoPro recordings with no logger become sessions of their own, already in sync (`✓ camera`)
+- **Laps & sectors** — click on the track map (Data Management) to move the start/finish line or add sector lines; they apply to every session on that circuit and drive the Splits and Sector Bar gauges
+- **Auto-sync** (opt-in): cross-correlates video motion against G-force to detect the sync offset automatically after each scan — results appear as **Auto** and can be confirmed or fine-tuned in the session's Video sync tab
+- Frame-accurate manual sync: step the video by its real frame rate to where the lap timer starts, press **Mark** — saves as a **Synced** (your own) offset that auto-sync will never overwrite
+- GoPro recordings with no logger become sessions of their own, already in sync
 - RaceBox cloud download directly from the app (requires a RaceBox account)
 - AIM `.xrk` / `.xrz` / `.drk` files are converted to CSV on first scan using the AIM MatLabXRK DLL
 
 ### Multi-File Sessions (Secondary Telemetry)
 - Attach a second telemetry file to a session (e.g. a MoTeC ECU log alongside an AIM GPS log) to combine both into one overlay
-- The Data tab lists every channel each file actually has, side by side — no manual "which file wins" configuration needed
+- Data Management lists every channel each file actually has, side by side — no manual "which file wins" configuration needed
 - Every channel from both files is selectable as a gauge's Data Channel; if both files have a channel with the same name, both stay available, labeled by file (e.g. `Speed` and `Speed (MoTeC Data.ld)`)
 - **Auto-sync** between the two files tries RPM, G-force, Speed, and Altitude in turn and keeps whichever channel gives the highest-confidence match — works even when the files don't share an RPM channel
 
-### Overlay Editor
+### Telemetry (in-app analysis)
+- Plays a whole session lap after lap across all its clips, with the overlay drawn on every video frame — exporting is optional
+- Lap table with sector times and the theoretical best; corner table with every lap's minimum speed per corner
+- Track map coloured by speed or by time gained and lost against the reference
+- Stacked channel traces against distance with the reference lap and the running delta, cursor synced to the video; click to seek
+- Reference: your personal or day best at the track, or any lap of any session there — with its own video beside yours, kept at the same place on track
+- Keyboard: Space plays, ←/→ step (Shift: one frame), [ and ] change lap, F full screen
+
+### Video Workspace (overlay editor)
 - Live video preview with scrub bar — see exactly how gauges look on your footage before exporting
 - Freely positionable, resizable gauge elements — drag to move, drag corner handle to resize
-- Element-to-element snapping with cyan alignment guides; size snaps to 5% grid
+- Snapping to the frame, its centre and the other gauges, with alignment guides (hold Alt to place freely, Shift to keep a gauge's shape)
 - Lap selector — switch between laps while the video preview stays in sync
-- **4 overlay themes**: Dark · Light · Colorful · Monochrome
+- **Overlay themes**: Dark · Light · Colorful · Monochrome · Minimal
 - **Gauge types**: Numeric · Bar · Dial · Line · Delta · Compare · Lean · G-Meter · Splits · Sector Bar · Multi-Line · Circuit Map · Zoomed Map · Lap Progress · Scoreboard · Info · Image/Logo · Video — most types take any data channel, not just the fixed set (see below)
 - **Video gauge** — a second camera's recording of the session (synced by its audio), or the reference lap's own video running side by side from the line
 - The preview shows what the export renders: real delta, reference traces, sectors and weather, the same history span and the same gauge scales
@@ -173,7 +184,7 @@ Click **+ Export** on the lap or session you want, then go to the **Export tab**
 - Rendering is done by FFmpeg in one pass from your original clips — about 4-5× faster than earlier versions on 2.7K footage, with no intermediate file
 - The export queue is kept between runs
 - Configurable pre/post lap padding
-- Progress bar and log output per render job
+- Progress bar and log output per render job; exports keep running while you use the rest of the app
 
 ### Extensibility
 - Each gauge is one Canvas renderer, drawing the editor preview, in-app playback and the exported video alike, so what you see is what you export (see [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-gauge-style))
@@ -271,9 +282,15 @@ RaceBox cloud download needs nothing extra: it logs in to racebox.pro in a windo
 
 **Run**
 
+OpenLap 2.0 is a [Tauri](https://tauri.app) app: the Python backend above plus a React UI. It needs Node 22+ and Rust (and on Windows the MSVC build tools; see [Tauri's prerequisites](https://tauri.app/start/prerequisites/)).
+
 ```bash
-python main.py
+npm install
+npm run build:export     # the page exports draw their gauges in
+npm run tauri dev        # the app, with the UI reloading as you edit it
 ```
+
+Without Rust, the UI also runs in a browser against the backend: `npm run backend:dev` in one terminal, `npm run dev` in another, then open http://127.0.0.1:1420 (exports need the app).
 
 Configuration is stored at `~/.openlap/config.json`.
 
@@ -286,44 +303,28 @@ Configuration is stored at `~/.openlap/config.json`.
 
 ## Building from source
 
-The same spec builds on Windows and macOS; it picks up the platform it is run on.
-
 ### Windows
 
 ```bash
-pip install pyinstaller
-pyinstaller OpenLap.spec --clean -y
+pip install -e ".[package]"
+npm ci
+python scripts/build_app.py                                  # -> dist/OpenLap-2/
+python scripts/smoke_test_build.py -- dist/OpenLap-2/OpenLap.exe
 ```
 
-The executable and all dependencies are output to `dist/OpenLap/`.
+`build_app.py` builds the Python backend with PyInstaller (`OpenLap.spec` with `OPENLAP_BUILD=backend`), then the Tauri app, and puts them together: `OpenLap.exe` and `resources/backend/`. `ffmpeg.exe` and `ffprobe.exe` are bundled from next to `OpenLap.spec` or from `PATH`.
 
 To also build the installer (requires [Inno Setup](https://jrsoftware.org/isinfo.php)):
 
 ```bash
-iscc /DMyAppVersion=0.2.0 installer\OpenLap.iss
+iscc /DMyAppVersion=2.0.0 /DSourceDir=..\dist\OpenLap-2 /DTauri installer\OpenLap.iss
 ```
 
-The installer is output to `installer/Output/OpenLap-Setup-0.2.0.exe`.
+The installer is output to `installer/Output/OpenLap-Setup-2.0.0.exe`.
 
 ### macOS
 
-```bash
-pip install pyinstaller
-pyinstaller OpenLap.spec --clean -y
-```
-
-Outputs `dist/OpenLap.app` alongside the `dist/OpenLap/` folder it is assembled
-from. FFmpeg is bundled if it is on your `PATH` at build time
-(`brew install ffmpeg`); there is no `.icns` in the repo yet, so the app takes
-the default icon.
-
-The bundle is ad-hoc signed, which is enough to run locally. A copy that has
-been downloaded rather than built in place is quarantined by Gatekeeper — open
-it once with right-click → **Open**, or clear the flag with
-`xattr -dr com.apple.quarantine OpenLap.app`.
-
-> **RaceBox cloud download** logs in through Microsoft Edge when it is
-> installed; otherwise Settings offers a one-off Chromium download.
+The 2.0 app is not packaged for macOS yet (`build_app.py` lays out the Windows and Linux folder, not an `.app` bundle). From source, `npm run tauri dev` works as on Windows.
 
 ---
 

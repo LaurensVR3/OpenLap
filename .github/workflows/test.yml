@@ -78,3 +78,33 @@ jobs:
 
       - name: Build the UI and the export page
         run: npm run build
+
+  rust:
+    name: Desktop shell (Rust)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # Debug builds load the UI from the dev server, so no UI build is
+      # needed; the folder a release embeds only has to exist.
+      - name: Placeholder UI build
+        run: New-Item -ItemType Directory -Force ui/dist | Out-Null
+        shell: pwsh
+
+      - name: Test
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings

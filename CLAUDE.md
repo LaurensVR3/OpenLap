@@ -29,18 +29,21 @@ npm run test:run           # one-shot
 npm test                   # watch mode
 npm run typecheck          # tsc --noEmit
 
-# Build Windows .exe (onedir, outputs to dist/OpenLap/); needs export_page/ built
-pip install pyinstaller
-pyinstaller OpenLap.spec --clean -y
+# Build OpenLap 2.0 (dist/OpenLap-2/: OpenLap.exe + resources/backend/openlap-backend.exe)
+# PyInstaller backend (OpenLap.spec, OPENLAP_BUILD=backend) + `tauri build --no-bundle`
+python scripts/build_app.py            # --skip-backend / --skip-app reuse the last build
 # ffmpeg.exe / ffprobe.exe must be on PATH or placed next to OpenLap.spec
+# Keep cargo's output off the NAS: CARGO_TARGET_DIR=%LOCALAPPDATA%\openlap-cargo-target
+
+# The 0.x app (old UI, pywebview; dist/OpenLap/): pyinstaller OpenLap.spec --clean -y
 
 # Verify a build can import every module and dependency
 # (PyInstaller silently omits anything not installed; CI runs this after building)
-python scripts/smoke_test_build.py -- dist/OpenLap/OpenLap.exe
+python scripts/smoke_test_build.py -- dist/OpenLap-2/OpenLap.exe
 python scripts/smoke_test_build.py --export -- python main.py   # same check from source, with a real export
 ```
 
-CI: `.github/workflows/test.yml` runs pytest (Windows + Linux) and Vitest on every push to main and every PR. `release.yml` calls it first, so a failing suite blocks a release. Release dependencies are installed from `pyproject.toml` — add new runtime packages there, never to the workflow.
+CI: `.github/workflows/test.yml` runs pytest (Windows + Linux), Vitest + typecheck + UI build, and cargo test + clippy on every push to main and every PR. `release.yml` calls it first, so a failing suite blocks a release. Release dependencies are installed from `pyproject.toml` — add new runtime packages there, never to the workflow.
 
 ## OpenLap 2.0 (branch feature/openlap-2, in progress)
 
@@ -51,7 +54,10 @@ The old UI (`frontend/`, pywebview) is being replaced by a **Tauri 2** shell (`s
 - `ui/src/backend/`: `transport.ts` (Tauri invoke or the dev HTTP bridge), `api.ts` (typed wrapper per backend method), `queries.ts` (TanStack Query; backend events invalidate), `events.ts`.
 - `ui/src/engine/`: framework-free drawing code as ES modules: gauges, `live_data.js`, `clip_timeline.js`, `overlay_player.js`, `gauge_types.ts`, and the export page (`export/page.js` + `worker.js`, built by `vite.export.config.ts` into `export_page/`, which `canvas_export` serves). `frontend/js` keeps copies for the old UI until cutover; `tests/test_preview_export_parity.py` fails if they differ.
 - Design tokens: `ui/src/design/index.css` (light `:root`, `.dark`), shadcn names plus `success/warning/info`, `brand-text` (lime is a fill; text accents use `brand-text`, olive in light mode), sector and chart colours. Every UI string goes through i18next (`ui/src/locales/en/translation.json`).
-- Tabs: Data Management (`/data`), Telemetry (`/telemetry`), Video Workspace (`/video`), Settings (`/settings`).
+- Tabs (`ui/src/features/*`): Data Management (`/data`), Telemetry (`/telemetry`: `controller.ts` owns the players, `PlayerView`, side tables, traces), Video Workspace (`/video`: `editor.ts` is the overlay editor's zustand store with undo and debounced autosave, `EditLayer` the drag/resize layer over the player, `ExportPanel` + `exporting.ts` the queue and export), Settings (`/settings`).
+- Shell: `components/shell/` (sidebar, title bar with `ActivityIndicator` for background work, Ctrl+K `CommandPalette`; pages add entries with `registerPaletteSource`). Page shortcuts go through `lib/keys.ts` `useGlobalKeys`, which stays out of the way of inputs, menus and dialogs.
+- Background work is tracked in `stores/activity.ts` and fed by backend events in `backend/library.ts` (scan, auto-sync, channel sync, RaceBox, export).
+- Release: the app runs `resources/backend/openlap-backend(.exe) --serve` (`sidecar.rs` `default_launch`; debug builds run `python main.py --serve`). `release.yml` builds with `scripts/build_app.py`, smoke-tests `dist/OpenLap-2/OpenLap.exe --self-test`, zips it and builds the Inno Setup installer with `/DTauri`.
 
 ## Architecture
 

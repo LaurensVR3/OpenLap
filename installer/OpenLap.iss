@@ -19,6 +19,11 @@
 #define MyAppPublisher "OpenLap"
 #define MyAppURL "https://github.com/LaurensVR3/OpenLap"
 #define MyAppExeName "OpenLap.exe"
+; What to install: the 0.x build (dist\OpenLap), or with /DTauri the 2.0 app
+; that scripts\build_app.py puts together (/DSourceDir=..\dist\OpenLap-2).
+#ifndef SourceDir
+  #define SourceDir "..\dist\OpenLap"
+#endif
 
 [Setup]
 ; Fixed AppId so upgrades replace the previous install instead of side-by-side installing.
@@ -55,7 +60,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 ; Everything PyInstaller produced (OpenLap.exe + _internal\...), written fresh
 ; to disk by the installer — no MOTW zone tag, no manual "unblock" step needed.
-Source: "..\dist\OpenLap\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\OpenLap"; Filename: "{app}\{#MyAppExeName}"
@@ -64,6 +69,14 @@ Name: "{autodesktop}\OpenLap"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktop
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,OpenLap}"; Flags: nowait postinstall skipifsilent
+
+#ifdef Tauri
+[InstallDelete]
+; Upgrading from 0.x: its Python build is replaced by the 2.0 app and its
+; backend (resources\backend). Settings in %USERPROFILE%\.openlap stay.
+Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\resources\backend"
+#endif
 
 [UninstallDelete]
 ; Remove files OpenLap writes into its own install dir at runtime (e.g. the
