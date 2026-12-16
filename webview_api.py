@@ -25,12 +25,13 @@ from api_laps import LapsMixin
 from api_sync import SyncMixin
 from api_racebox import RaceBoxMixin
 from api_system import SystemMixin
+from api_library import LibraryMixin
 
 import logging
 logger = logging.getLogger(__name__)
 
 
-class WebviewAPI(SessionsMixin, LapsMixin, SyncMixin, RaceBoxMixin, SystemMixin):
+class WebviewAPI(SessionsMixin, LapsMixin, SyncMixin, RaceBoxMixin, SystemMixin, LibraryMixin):
     """
     One instance of this class is created in main.py and passed to
     webview.create_window(js_api=api).  Every public method becomes

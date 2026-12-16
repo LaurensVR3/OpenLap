@@ -5,8 +5,9 @@
  */
 import { getTransport } from './transport';
 import type {
-  AboutInfo, AppConfig, ConfigPatch, Encoder, ExportItem, LapInfo, OverlayLayout, Session,
-  SessionMeta, UpdateInfo, VideoTimeline,
+  AboutInfo, AppConfig, ChannelInfo, ConfigPatch, Encoder, ExportItem, LapInfo, Library,
+  OverlayLayout, SecondCamera, Session, SessionMeta, SessionSummary, TrackLines, UpdateInfo,
+  VideoTimeline,
 } from './types';
 
 export function call<T = unknown>(method: string, ...args: unknown[]): Promise<T> {
@@ -29,6 +30,19 @@ export const api = {
   openFileDialog: (filters: string[], startDir = '') =>
     call<string | null>('open_file_dialog', filters, startDir),
 
+  // The session library (2.0)
+  getLibrary: () => call<Library>('get_library'),
+  scanLibrary: () => call<Library>('scan_library'),
+  getSessionSummary: (csv: string) => call<SessionSummary>('get_session_summary', csv),
+  setSyncOffset: (csv: string, offset: number) => call<null>('set_sync_offset', csv, offset),
+  setSessionBike: (csv: string, isBike: boolean) => call<null>('set_session_bike', csv, isBike),
+  renameTrack: (csvPaths: string[], name: string) => call<{ updated: number }>('rename_track', csvPaths, name),
+  setSecondaryFile: (csv: string, path: string) => call<null>('set_secondary_file', csv, path),
+  setSecondaryOffset: (csv: string, offset: number) => call<null>('set_secondary_offset', csv, offset),
+  linkVideo: (csv: string, video: string) => call<{ auto_sync: number }>('link_video', csv, video),
+  unlinkVideo: (csv: string) => call<null>('unlink_video', csv),
+  retryAutoSync: (csv: string) => call<{ queued: number }>('retry_auto_sync', csv),
+
   // Sessions
   scanSessions: (folder: string) => call<Session[]>('scan_sessions', folder),
   scanAllSessions: (paths: string[]) => call<Session[]>('scan_all_sessions', paths),
@@ -47,15 +61,15 @@ export const api = {
   assignVideo: (csv: string, video: string) => call<null>('assign_video', csv, video),
   unassignVideo: (csv: string) => call<null>('unassign_video', csv),
   clearOffset: (csv: string) => call<null>('clear_offset', csv),
-  linkCameraFolder: (day: string, folder: string, daySessions: Session[]) =>
+  linkCameraFolder: (day: string, folder: string, daySessions: { csv_path: string; csv_start: string | null }[]) =>
     call<{ offset_seconds: number; matched_count: number; total_groups: number; total_sessions: number }>(
       'link_camera_folder', day, folder, daySessions),
   unlinkCameraFolder: (day: string, folder: string) => call<null>('unlink_camera_folder', day, folder),
-  startAutoSync: (sessions: Session[]) => call<{ queued: number }>('start_auto_sync', sessions),
+  startAutoSync: (sessions: Pick<Session, 'csv_path'>[] | Session[]) => call<{ queued: number }>('start_auto_sync', sessions),
   cancelAutoSync: () => call<null>('cancel_auto_sync'),
-  startChannelSync: (sessions: Session[]) => call<{ queued: number }>('start_channel_sync', sessions),
+  startChannelSync: (sessions: { csv_path: string }[]) => call<{ queued: number }>('start_channel_sync', sessions),
   cancelChannelSync: () => call<null>('cancel_channel_sync'),
-  setSecondCamera: (csv: string, paths: string[]) => call<Record<string, unknown>>('set_second_camera', csv, paths),
+  setSecondCamera: (csv: string, paths: string[]) => call<SecondCamera | Record<string, never>>('set_second_camera', csv, paths),
   setSecondCameraOffset: (csv: string, offset: number) => call<null>('set_second_camera_offset', csv, offset),
 
   // Laps and analysis
@@ -66,13 +80,13 @@ export const api = {
     call<Record<string, unknown>>('get_reference_preview', csv, lapIdx, mode, refCsv, refNum),
   getVideoLayers: (csv: string, lapIdx: number, layout: OverlayLayout) =>
     call<unknown[]>('get_video_layers', csv, lapIdx, layout),
-  listSessionChannels: (csv: string) => call<unknown[]>('list_session_channels', csv),
-  getAvailableChannels: (csv: string) => call<unknown[]>('get_available_channels', csv),
+  listSessionChannels: (csv: string) => call<ChannelInfo[]>('list_session_channels', csv),
+  getAvailableChannels: (csv: string) => call<ChannelInfo[]>('get_available_channels', csv),
 
   // Tracks
-  getTrackLines: (csv: string) => call<Record<string, unknown>>('get_track_lines', csv),
-  setTrackLine: (csv: string, kind: string, lat = 0, lon = 0) =>
-    call<Record<string, unknown>>('set_track_line', csv, kind, lat, lon),
+  getTrackLines: (csv: string) => call<TrackLines>('get_track_lines', csv),
+  setTrackLine: (csv: string, kind: 'finish' | 'sector' | 'clear_sectors' | 'reset', lat = 0, lon = 0) =>
+    call<TrackLines>('set_track_line', csv, kind, lat, lon),
   getTrackMapCandidates: (csv: string) => call<Record<string, unknown>>('get_track_map_candidates', csv),
   setTrackMapSelection: (trackKey: string, osmId: string) => call<null>('set_track_map_selection', trackKey, osmId),
   getTrackMapGeometry: (csv: string, lat?: number, lon?: number) =>

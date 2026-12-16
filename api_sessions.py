@@ -384,7 +384,13 @@ class SessionsMixin:
             # Cache the derived result by (size, mtime) so repeat scans of an
             # unchanged file don't re-parse it every time.
             from session_scanner import VIDEO_EXTENSIONS
-            if suffix in ('.gpx', '.ld', '.vbo', '.uni', '.tsv') or suffix in VIDEO_EXTENSIONS:
+            full_read = suffix in ('.gpx', '.ld', '.vbo', '.uni', '.tsv') or suffix in VIDEO_EXTENSIONS
+            if suffix == '.csv':
+                # An AIM CSV has no header block to read the track and laps
+                # from: read it whole, like the formats above (cached).
+                with open(csv_path, encoding='utf-8-sig', errors='ignore') as f:
+                    full_read = f.readline().startswith('Time (s),')
+            if full_read:
                 stat = None
                 try:
                     st = os.stat(csv_path)
@@ -414,7 +420,9 @@ class SessionsMixin:
                     result = {'track': '', 'laps': '', 'best': '', 'best_secs': None, 'speed_unit': 'kmh'}
                 else:
                     laps = getattr(session, 'laps', [])
-                    durs = [l.duration for l in laps if l.duration]
+                    # Out- and in-laps are not lap times (an outlap can be
+                    # the shortest run of all).
+                    durs = [l.duration for l in session.timed_laps if l.duration]
                     best = min(durs) if durs else None
                     result = {
                         'track':      getattr(session, 'track', '') or '',
@@ -431,25 +439,12 @@ class SessionsMixin:
                         self._save_file_meta_cache()
                 return result
 
-            # AIM CSV: no metadata header; use filename
+            # RaceBox CSV: key,value header block
             if suffix == '.csv':
                 track = laps_str = best_str = ''
                 best_secs = None
                 with open(csv_path, encoding='utf-8-sig', errors='ignore') as f:
-                    first = f.readline()
-                    if first.startswith('Time (s),'):
-                        # AIM format — no header block
-                        import aim_data
-                        return {
-                            'track': '',
-                            'laps': '',
-                            'best': '',
-                            'best_secs': None,
-                            'speed_unit': aim_data.sniff_speed_unit(first),
-                        }
-                    # RaceBox CSV — key:value header
-                    from itertools import chain
-                    for line in chain([first], f):
+                    for line in f:
                         if line.startswith('Track,'):
                             track = line.strip().split(',', 1)[1]
                         elif line.startswith('Laps,'):

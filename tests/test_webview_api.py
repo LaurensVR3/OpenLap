@@ -741,6 +741,6 @@ def test_session_meta_from_an_older_version_is_recomputed(api, monkeypatch, tmp_
     monkeypatch.setattr(api, '_save_file_meta_cache', lambda: None)
 
     class _S:
-        laps, track, source_speed_unit = [], 'T', 'kmh'
+        laps, timed_laps, track, source_speed_unit = [], [], 'T', 'kmh'
     monkeypatch.setattr(api, '_load_session', lambda p: _S())
     assert api.get_session_meta(str(f))['laps'] == '0'

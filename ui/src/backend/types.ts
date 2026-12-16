@@ -27,6 +27,90 @@ export interface Session {
   is_bike?: boolean;
 }
 
+export interface SecondaryInfo {
+  path: string;
+  offset: number | null;
+  source: 'user' | 'auto' | null;
+  failed: boolean;
+}
+
+export interface SecondCamera {
+  paths: string[];
+  offset: number | null;
+  source?: 'user' | 'auto';
+}
+
+/** One session of api_library.get_library: the scan entry and what the views show of it. */
+export interface LibrarySession extends Omit<Session, 'track' | 'laps' | 'best'> {
+  /** The name shown: the user's rename, else the file's own. */
+  track: string;
+  track_raw: string;
+  lap_count: number | null;
+  best: number | null;
+  speed_unit: string;
+  is_bike: boolean;
+  secondary: SecondaryInfo | null;
+  second_camera: SecondCamera | null;
+  has_notes: boolean;
+  other_videos: string[][];
+}
+
+export interface Library {
+  sessions: LibrarySession[];
+  folders: string[];
+  video_folder: string;
+  scanning: boolean;
+  error?: 'no_folders';
+}
+
+/** api_library.get_session_summary: a full read of the file. */
+export interface SessionSummary {
+  ok: boolean;
+  track?: string;
+  track_raw?: string;
+  start?: string | null;
+  source?: string;
+  lap_count?: number;
+  timed_laps?: number;
+  best?: number | null;
+  best_lap_idx?: number | null;
+  /** km/h */
+  top_speed?: number;
+  /** seconds */
+  duration?: number;
+  /** km */
+  distance?: number;
+  sample_rate?: number;
+  channels?: number;
+  is_bike?: boolean;
+  speed_unit?: string;
+  has_gps?: boolean;
+}
+
+/** api_laps.get_track_lines */
+export interface TrackLine {
+  lat: number;
+  lon: number;
+  heading_deg: number;
+  [k: string]: unknown;
+}
+
+export interface TrackLines {
+  outline: { lats: number[]; lons: number[] };
+  finish: TrackLine | null;
+  sectors: TrackLine[];
+  user: boolean;
+}
+
+/** api_laps.list_session_channels / get_available_channels */
+export interface ChannelInfo {
+  key: string;
+  label: string;
+  unit: string;
+  noisy?: boolean;
+  [k: string]: unknown;
+}
+
 /** api_sessions.get_session_meta */
 export interface SessionMeta {
   track: string;
@@ -175,6 +259,7 @@ export interface ExportItem {
 
 /** Push events from the backend: `type` plus a payload. */
 export type BackendEventType =
+  | 'library_changed'
   | 'scan_status'
   | 'auto_sync_progress'
   | 'auto_sync_done'

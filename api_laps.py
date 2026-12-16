@@ -323,6 +323,8 @@ class LapsMixin:
         with self._meta_cache_lock:          # cached lap counts/best laps are stale now
             self._get_file_meta_cache()['meta'].clear()
             self._save_file_meta_cache()
+        self.__dict__.get('_quick_meta_memo', {}).clear()   # the library's copy too
+        self._push('library_changed', reason='track_lines')
         return self.get_track_lines(csv_path)
 
     @staticmethod

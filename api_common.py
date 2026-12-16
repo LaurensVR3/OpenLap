@@ -49,7 +49,7 @@ AUTO_SYNC_WORKERS = 2   # concurrent ffmpeg decodes — kept modest, CPU-heavy w
 # lap). Cached entries are keyed on the file's size and date, which do not
 # change when OpenLap's lap logic does: bump this whenever it changes, or an
 # update keeps listing the old numbers for every unchanged file.
-_META_VERSION = 2
+_META_VERSION = 3
 
 
 def _version_tuple(v: str) -> tuple:
