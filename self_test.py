@@ -78,10 +78,11 @@ def _export_once(out_dir: str, renderer=None) -> dict:
 def _check_export() -> dict:
     """A real export in this build: the gauges drawn by the frontend's
     renderers in the app's hidden export window (canvas_export), encoded by
-    the bundled FFmpeg. Needs a display and the webview runtime."""
+    the bundled FFmpeg. Needs a display and the webview runtime: the Tauri
+    app hosts the window when it runs this (host.StdioHost), else pywebview."""
     import tempfile
-    import webview
     import canvas_export
+    import host
     result = {}
 
     def job():
@@ -92,11 +93,21 @@ def _check_export() -> dict:
             result['error'] = ''.join(traceback.format_exception_only(type(e), e)).strip()
         finally:
             canvas_export.shutdown()
-            for w in list(webview.windows):
-                w.destroy()
 
-    webview.create_window('OpenLap self-test', html='<p>self-test</p>', hidden=True)
-    webview.start(job)
+    if isinstance(host.get_host(), host.StdioHost):
+        job()
+    else:
+        import webview
+
+        def legacy_job():
+            try:
+                job()
+            finally:
+                for w in list(webview.windows):
+                    w.destroy()
+        win = webview.create_window('OpenLap self-test', html='<p>self-test</p>', hidden=True)
+        host.set_host(host.PywebviewHost(win))
+        webview.start(legacy_job)
     result['ok'] = bool(result.get('drawn') and result.get('decodes') and not result.get('error'))
     return result
 

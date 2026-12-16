@@ -3,7 +3,8 @@ webview_api.py — Python API exposed to JavaScript via window.pywebview.api.
 
 All public methods are called by JS with await window.pywebview.api.method(args).
 Return values must be JSON-serialisable.
-Push-events (export progress, scan updates) are sent via window.evaluate_js().
+Push-events (export progress, scan updates) go through the host (host.py):
+the Tauri app in OpenLap 2.0, pywebview for the legacy UI.
 """
 from __future__ import annotations
 
@@ -12,8 +13,6 @@ import os
 import threading
 from dataclasses import asdict
 from typing import Optional
-
-import webview
 
 from app_config import AppConfig, overlay_from_dict
 
@@ -40,7 +39,7 @@ class WebviewAPI(SessionsMixin, LapsMixin, SyncMixin, RaceBoxMixin, SystemMixin)
 
     def __init__(self):
         self._config: AppConfig = AppConfig.load()
-        self._window: Optional[webview.Window] = None
+        self._window = None            # the pywebview window (legacy UI only)
         self._export_cancel    = threading.Event()
         self._export_thread:   Optional[threading.Thread] = None
         self._rb_cancel        = threading.Event()
@@ -63,9 +62,11 @@ class WebviewAPI(SessionsMixin, LapsMixin, SyncMixin, RaceBoxMixin, SystemMixin)
         from best_lap_index import BestLapIndex
         self._best_laps        = BestLapIndex()
 
-    # ── Called by main.py once the window is ready ────────────────────────────
-    def set_window(self, window: webview.Window) -> None:
+    # ── Called by main.py once the pywebview window is ready (legacy UI) ──────
+    def set_window(self, window) -> None:
+        from host import PywebviewHost, set_host
         self._window = window
+        set_host(PywebviewHost(window))
 
     # ── Per-file metadata cache (video ffprobe, CSV sniff, session meta) ──────
     def _get_file_meta_cache(self) -> dict:
@@ -82,16 +83,10 @@ class WebviewAPI(SessionsMixin, LapsMixin, SyncMixin, RaceBoxMixin, SystemMixin)
                 save_file_meta_cache(self._file_meta_cache)
 
     def _push(self, event_type: str, **payload) -> None:
-        """Push a CustomEvent to JavaScript."""
-        if self._window is None:
-            return
-        import json
-        detail = json.dumps({'type': event_type, **payload})
-        # Escape single quotes in detail for safe JS injection
-        detail_escaped = detail.replace('\\', '\\\\').replace("'", "\\'")
-        self._window.evaluate_js(
-            f"window.dispatchEvent(new CustomEvent('openlap', {{detail: JSON.parse('{detail_escaped}')}}));"
-        )
+        """Push an event to the UI (a CustomEvent 'openlap' with detail
+        {type, ...payload}), through whatever hosts this backend."""
+        from host import get_host
+        get_host().emit({'type': event_type, **payload})
 
     # ── Video file server ─────────────────────────────────────────────────────
     def get_video_server_port(self) -> int:
@@ -347,8 +342,5 @@ class WebviewAPI(SessionsMixin, LapsMixin, SyncMixin, RaceBoxMixin, SystemMixin)
         )
 
     def confirm_clear_queue(self) -> bool:
-        if self._window is None:
-            return False
-        return bool(self._window.create_confirmation_dialog(
-            'Clear queue', 'Remove all laps from the export queue?'
-        ))
+        from host import get_host
+        return get_host().confirm('Clear queue', 'Remove all laps from the export queue?')

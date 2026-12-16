@@ -1,13 +1,12 @@
 """
 racebox_downloader.py — download sessions from the RaceBox cloud (racebox.pro)
 ==============================================================================
-Everything runs inside a window of the app itself (pywebview: WebView2 on
-Windows), opened on racebox.pro. racebox.pro guards its login form with
-Cloudflare Turnstile, which rejects automated browsers (Playwright's
-`navigator.webdriver`, CDP); an app window is an ordinary browser, so it
-passes, and its cookies persist with the app's own web storage (main.py
-starts pywebview with private_mode=False), so one login lasts until
-racebox.pro ends it.
+Everything runs inside a window of the app itself (opened by the host,
+host.py: WebView2 on Windows), on racebox.pro. racebox.pro guards its login
+form with Cloudflare Turnstile, which rejects automated browsers
+(Playwright's `navigator.webdriver`, CDP); an app window is an ordinary
+browser, so it passes, and its cookies persist with the app's own web
+storage, so one login lasts until racebox.pro ends it.
 
 The window stays hidden unless racebox.pro asks for a login: then it is shown
 for the user to log in, and hidden again once they have. The session list is
@@ -160,9 +159,9 @@ _EXPORT_CLEAR_JS = "window.__openlapExport = null; true"
 
 
 def _app_window(url: str):
-    import webview
-    return webview.create_window('Log in to RaceBox', url, hidden=True,
-                                 width=520, height=760)
+    from host import get_host
+    return get_host().open_window(url, title='Log in to RaceBox', hidden=True,
+                                  width=520, height=760)
 
 
 _OPEN: set = set()          # sources with a window open, for shutdown()

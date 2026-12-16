@@ -410,7 +410,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self._send(404, b'{}')
 
 
-# ── The app's renderer: a hidden pywebview window, opened on first use ──────
+# ── The app's renderer: a hidden window of the app (host.py), opened on first use
 
 _APP_RENDERER: Optional[CanvasRenderer] = None
 _APP_LOCK = threading.Lock()
@@ -422,9 +422,9 @@ def app_renderer() -> CanvasRenderer:
     with _APP_LOCK:
         if _APP_RENDERER is None:
             def open_window(url):
-                import webview
-                return webview.create_window('OpenLap export', url, hidden=True,
-                                             width=400, height=300)
+                from host import get_host
+                return get_host().open_window(url, title='OpenLap export', hidden=True,
+                                              width=400, height=300)
             _APP_RENDERER = CanvasRenderer(open_window)
         return _APP_RENDERER
 

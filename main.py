@@ -2,7 +2,9 @@
 main.py — OpenLap entry point.
 
 Run with:
-    python main.py
+    python main.py              the pywebview app (legacy UI, until 2.0's cutover)
+    python main.py --serve      the backend of the Tauri app (started by the app)
+    python main.py --self-test  build verification (self_test.py)
 """
 from __future__ import annotations
 
@@ -40,8 +42,6 @@ else:
 FRONTEND_DIR  = _BASE / 'frontend'
 FRONTEND_HTML = FRONTEND_DIR / 'index.html'
 
-if not FRONTEND_HTML.exists():
-    sys.exit(f'Frontend not found at {FRONTEND_HTML}')
 
 
 def _cache_busted_html() -> Path:
@@ -101,6 +101,8 @@ def _cleanup_stale_cache_busted_html(current: Path) -> None:
 
 
 def main():
+    if not FRONTEND_HTML.exists():
+        sys.exit(f'Frontend not found at {FRONTEND_HTML}')
     import webview
     from webview_api import WebviewAPI
 
@@ -160,6 +162,11 @@ if __name__ == '__main__':
     # Required for multiprocessing on Windows (used by video export workers)
     from multiprocessing import freeze_support
     freeze_support()
+    if len(sys.argv) > 1 and sys.argv[1] == '--serve':
+        # OpenLap 2.0: the backend of the Tauri app, over stdin/stdout
+        # (ipc_server.py). The app starts it; it is not run by hand.
+        import ipc_server
+        sys.exit(ipc_server.serve_stdio())
     if len(sys.argv) > 1 and sys.argv[1] == '--self-test':
         # Build verification, not a user feature — see self_test.py.
         import self_test

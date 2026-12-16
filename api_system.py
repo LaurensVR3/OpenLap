@@ -12,8 +12,6 @@ import os
 from pathlib import Path
 from typing import Optional
 
-import webview
-
 from api_common import (
     _VALID_OSM_ID_RE, _dialog_start_dir, _register_known_video_path, _version_tuple,
 )
@@ -24,26 +22,17 @@ logger = logging.getLogger(__name__)
 class SystemMixin:
     # ── File dialogs ──────────────────────────────────────────────────────────
     def open_folder_dialog(self, start_dir: str = '') -> Optional[str]:
-        if self._window is None:
-            return None
-        result = self._window.create_file_dialog(
-            webview.FOLDER_DIALOG,
-            directory=_dialog_start_dir(start_dir),
-        )
+        from host import get_host
+        result = get_host().pick_folder(_dialog_start_dir(start_dir))
         if result:
-            return str(Path(result[0]).resolve())
+            return str(Path(result).resolve())
         return None
 
     def open_file_dialog(self, filters: list = None, start_dir: str = '') -> Optional[str]:
-        if self._window is None:
-            return None
-        result = self._window.create_file_dialog(
-            webview.OPEN_DIALOG,
-            file_types=filters or [],
-            directory=_dialog_start_dir(start_dir),
-        )
+        from host import get_host
+        result = get_host().pick_file(filters or [], _dialog_start_dir(start_dir))
         if result:
-            picked = str(Path(result[0]).resolve())
+            picked = str(Path(result).resolve())
             # The user chose it: fine to preview (the server still checks the
             # extension, so this only ever admits a video or an image).
             _register_known_video_path(picked)
