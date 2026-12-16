@@ -619,3 +619,43 @@ class TestCorrelateChannelsRejectsAmbiguity:
         monkeypatch.setattr(auto_sync, '_load_session', lambda path, source: sessions[path])
         offset, conf, channel = auto_sync.correlate_channels('p', 's', 'RaceBox', 'RaceBox')
         assert (conf, channel) == (0.0, '')
+
+
+# ── Camera-to-camera audio sync ──────────────────────────────────────────────
+
+class TestAudioOffset:
+    """audio_offset finds where a second camera's recording starts in the
+    main one, and refuses rather than guesses when the audio does not match
+    (unrelated noise peaked at confidence 4-5.5 on real footage)."""
+
+    R = 100.0
+
+    @staticmethod
+    def _track(seconds, seed):
+        """A run's loudness: engine drone plus irregular kerb/gearshift bursts."""
+        rng = np.random.default_rng(seed)
+        n = int(seconds * TestAudioOffset.R)
+        env = rng.normal(0, 0.05, n)
+        for t in rng.choice(n - 50, size=int(seconds * 0.8), replace=False):
+            env[t:t + rng.integers(5, 40)] += rng.uniform(0.5, 2.0)
+        return env
+
+    def _run(self, monkeypatch, primary, secondary):
+        import auto_sync
+        envs = {'main': primary, 'cam2': secondary}
+        monkeypatch.setattr(auto_sync, '_audio_envelope', lambda paths, rate=100.0: envs[paths[0]])
+        return auto_sync.audio_offset(['main'], ['cam2'])
+
+    def test_finds_a_second_camera_of_the_same_run(self, monkeypatch):
+        main = self._track(600, 1)
+        rng = np.random.default_rng(2)
+        cam2 = main[int(300 * self.R):int(420 * self.R)] * 0.6 + rng.normal(0, 0.3, int(120 * self.R))
+        offset, conf = self._run(monkeypatch, main, cam2)
+        assert offset == pytest.approx(300.0, abs=0.05)
+
+    @pytest.mark.parametrize('seed', range(7, 17))
+    def test_refuses_unrelated_audio(self, monkeypatch, seed):
+        # seed 9 peaks at 5.8 with a 1.35 margin: accepted before, at
+        # MIN_CONFIDENCE, as real unrelated audio was.
+        offset, conf = self._run(monkeypatch, self._track(600, 1), self._track(60, seed))
+        assert offset is None

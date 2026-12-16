@@ -587,6 +587,13 @@ def audio_offset(primary: List[str], secondary: List[str], search_window_s: floa
     no confident, unambiguous match. Both cameras hear the same engine, the
     same kerbs and the same pit-lane noise; their clocks are routinely
     minutes apart (measured on real footage), so file times cannot be used.
+
+    Accepted only at CONFIDENCE_THRESHOLD, not the MIN_CONFIDENCE a video
+    sync may write at: measured on a real onboard recording (2.7K DJI),
+    unrelated audio and clips under a minute peak at 4.1-5.5 with a
+    margin up to 1.46 (a 10 s phone clip from beside the track matched
+    270 s off), while a real match of 60 s or more scored 6.2-8.2. A
+    rejected match leaves the offset to be set by hand.
     """
     a = _audio_envelope(primary, rate)
     b = _audio_envelope(secondary, rate)
@@ -594,6 +601,6 @@ def audio_offset(primary: List[str], secondary: List[str], search_window_s: floa
         return None, 0.0
     # _correlate_full(vid, tel): offset = where tel's start falls in vid.
     offset, conf, margin = _correlate_full(a, b, rate, search_window_s)
-    if conf < MIN_CONFIDENCE or margin < MIN_PEAK_MARGIN:
+    if conf < CONFIDENCE_THRESHOLD or margin < MIN_PEAK_MARGIN:
         return None, conf
     return float(offset), float(conf)
