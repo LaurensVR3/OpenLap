@@ -140,3 +140,29 @@ def test_link_and_unlink_video_keep_the_saved_scan_in_step(api, tmp_config_dir, 
     api.unlink_video(csv)
     (s,) = api.get_library()['sessions']
     assert not s['matched'] and s['video_paths'] == [] and not s['video_override']
+
+
+def test_an_unnamed_overlay_stops_following_its_preset(api, tmp_path):
+    layout = {'theme': 'Dark', 'gauges': [{'type': 'Dial', 'channel': 'speed', 'x': 0, 'y': 0, 'w': .2, 'h': .2}]}
+    api.save_overlay_as('Karting', layout)
+    assert api._config.active_preset == 'Karting'
+    api.save_overlay(layout)                      # the 0.x editor: still tied to it
+    assert api._config.active_preset == 'Karting'
+    api.save_overlay(layout, 'Nope')              # an unknown name changes nothing
+    assert api._config.active_preset == 'Karting'
+    api.save_overlay(layout, '')
+    assert api._config.active_preset == ''
+
+
+def test_open_folder_opens_only_directories(api, tmp_path, monkeypatch):
+    opened = []
+    import os
+    import subprocess
+    monkeypatch.setattr(os, 'startfile', lambda p: opened.append(p), raising=False)
+    monkeypatch.setattr(subprocess, 'Popen', lambda args: opened.append(args[-1]))
+    f = tmp_path / 'x.txt'
+    f.write_text('x')
+    assert api.open_folder(str(f)) is False
+    assert api.open_folder(str(tmp_path / 'missing')) is False
+    assert api.open_folder(str(tmp_path)) is True
+    assert opened == [str(tmp_path)]

@@ -11,6 +11,8 @@
 const GaugeImage = (() => {
   // Cache: url → HTMLImageElement (null = failed)
   const _cache = {};
+  // Called when an image finishes loading, so a paused view can redraw.
+  let _onLoad = null;
 
   function _placeholder(ctx, w, h) {
     const cell = Math.max(4, Math.round(Math.min(w, h) / 8));
@@ -83,7 +85,7 @@ const GaugeImage = (() => {
         // Start loading
         const img = new Image();
         _cache[url] = img;           // mark as pending (truthy)
-        img.onload  = () => { /* next render will pick it up */ };
+        img.onload  = () => { if (_onLoad) _onLoad(url); };
         img.onerror = () => { _cache[url] = null; };
         img.src = url;
       }
@@ -91,6 +93,8 @@ const GaugeImage = (() => {
       // Still loading — show placeholder this frame
       _placeholder(ctx, w, h);
     },
+
+    onLoad(fn) { _onLoad = fn; },
 
     clearCache(url) {
       if (url) delete _cache[url];

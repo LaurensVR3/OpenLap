@@ -229,9 +229,13 @@ class WebviewAPI(SessionsMixin, LapsMixin, SyncMixin, RaceBoxMixin, SystemMixin,
                 _register_known_video_path(g['image_path'])
         return overlay
 
-    def save_overlay(self, data: dict) -> None:
+    def save_overlay(self, data: dict, active_preset: Optional[str] = None) -> None:
+        """Save the live overlay. *active_preset* '' unties it from its named
+        overlay (the 2.0 editor's unnamed overlay); None leaves that as is."""
         with self._config_lock:
             self._config.overlay = overlay_from_dict(data)
+            if active_preset is not None and (active_preset == '' or active_preset in self._config.presets):
+                self._config.active_preset = active_preset
             self._config.save()
 
     def save_overlay_as(self, name: str, data: dict) -> None:

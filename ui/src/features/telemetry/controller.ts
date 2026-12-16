@@ -13,6 +13,8 @@ import { api } from '@/backend/api';
 import type { AppConfig, LapInfo, LibrarySession, OverlayLayout, SessionMeta, ChannelInfo } from '@/backend/types';
 import { LiveData } from '@/engine/live_data.js';
 import { OverlayPlayer } from '@/engine/overlay_player.js';
+import { GaugeImage } from '@/engine/gauges/image.js';
+import '@/engine/gauges/with_image.js';
 
 export type RefMode = 'none' | 'session_best' | 'session_best_so_far' | 'personal_best' | 'day_best' | 'manual';
 export const REF_MODES: RefMode[] = ['none', 'session_best', 'session_best_so_far', 'personal_best', 'day_best', 'manual'];
@@ -178,6 +180,7 @@ export class TelemetryController {
 
   attach(root: HTMLElement) {
     this.root = root;
+    (GaugeImage as unknown as { onLoad: (fn: () => void) => void }).onLoad(() => this.redraw());
     this.player = new Engine(root, {
       controls: false,
       onFrame: (f: Frame) => {
@@ -215,11 +218,16 @@ export class TelemetryController {
     this.port = port;
   }
 
-  setLayout(layout: OverlayLayout) {
+  /** Show another overlay. *reload*: refetch the laps' Video gauge
+   *  recordings too (they depend on the overlay's Video gauges). */
+  setLayout(layout: OverlayLayout, reload = true) {
     this.layout = layout;
     this.player?.setLayout(layout);
-    this.player?.reloadLaps();   // Video gauges' recordings depend on the overlay
+    if (reload) this.player?.reloadLaps();
   }
+
+  /** Redraw the gauges as they are (e.g. an image finished loading). */
+  redraw() { this.player?._draw(); }
 
   speedUnit(): string {
     const u = this.config?.speed_unit;
@@ -237,6 +245,7 @@ export class TelemetryController {
     this.session = s;
     this.frame = null;
     const csv = s.csv_path;
+    this.trackCentre = null;
     this.set({ csv, loading: true, analysis: null, laps: [], lapIdx: -1, hasVideo: s.video_paths.length > 0 });
     const [meta, laps, channels, timeline, port] = await Promise.all([
       api.getSessionMeta(csv).catch(() => ({})),
@@ -283,10 +292,21 @@ export class TelemetryController {
       }
       const lats = lap0!.lats.filter(Boolean), lons = lap0!.lons.filter(Boolean);
       const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
-      api.getTrackMapGeometry(csv, avg(lats), avg(lons)).then(g => {
-        if (gen === this.gen && (g as { lats?: number[] })?.lats?.length) this.player?.updateCtx({ trackMap: g });
-      }).catch(() => {});
+      this.trackCentre = { lat: avg(lats), lon: avg(lons) };
+      this.refreshTrackMap();
     }
+  }
+
+  private trackCentre: { lat: number; lon: number } | null = null;
+
+  /** Fetch the circuit's OSM outline again (another circuit was chosen). */
+  refreshTrackMap() {
+    const csv = this.state.csv, gen = this.gen, at = this.trackCentre;
+    if (!csv || !at) return;
+    api.getTrackMapGeometry(csv, at.lat, at.lon).then(g => {
+      if (gen !== this.gen) return;
+      this.player?.updateCtx({ trackMap: (g as { lats?: number[] })?.lats?.length ? g : null });
+    }).catch(() => {});
   }
 
   /** One lap's samples and distance trace; its reference data follows. */

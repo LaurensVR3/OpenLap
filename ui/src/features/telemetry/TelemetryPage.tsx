@@ -18,7 +18,8 @@ import { fmtDay, dayKey } from '@/lib/dates';
 import { fmtLapTime } from '@/lib/format';
 import { speedUnitFor } from '@/lib/units';
 import { REF_MODES, TelemetryController, layoutFor, type RefMode } from './controller';
-import { PlayerView } from './PlayerView';
+import { PlayerView, playerKey } from './PlayerView';
+import { useGlobalKeys } from '@/lib/keys';
 import { RefLapDialog, SessionPicker, refLabel } from './Pickers';
 import { CornerTable, LapTable } from './SideTables';
 import { TraceChart } from './TraceChart';
@@ -89,27 +90,11 @@ export function TelemetryPage() {
   }, [lapIdx]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keyboard.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target as HTMLElement)?.isContentEditable) return;
-      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[role=dialog]')) return;
-      const k = e.key;
-      if (k === ' ') c.toggle();
-      else if (k === 'ArrowLeft') { if (e.shiftKey) c.step(-1); else c.jump(-2); }
-      else if (k === 'ArrowRight') { if (e.shiftKey) c.step(1); else c.jump(2); }
-      else if (k === '[') c.prevLap();
-      else if (k === ']') c.nextLap();
-      else if (k === 'o' || k === 'O') c.setOverlay(!c.state.overlayOn);
-      else if (k === 'r' || k === 'R') c.showRefVideo(!c.state.refVideoOn);
-      else if (k === 'f' || k === 'F') window.dispatchEvent(new Event('openlap:fullscreen'));
-      else if (k === 'm' || k === 'M') c.toggleMute();
-      else return;
-      e.preventDefault();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [c]);
+  useGlobalKeys(e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.key === 'r' || e.key === 'R') { c.showRefVideo(!c.state.refVideoOn); return true; }
+    return playerKey(c, e);
+  });
 
   const presets = Object.keys(config?.presets || {}).sort((a, b) => a.localeCompare(b));
   const status = !session ? '' : loading ? t('common.loading')

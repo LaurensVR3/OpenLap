@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import {
@@ -12,6 +13,22 @@ import { cn } from '@/lib/utils';
 import type { TelemetryController } from './controller';
 
 const RATES = [0.25, 0.5, 1, 2, 4];
+
+/** The player's keys: Space, ←/→ (Shift: a frame), [ ], O, F, M. True if used. */
+export function playerKey(c: TelemetryController, e: KeyboardEvent): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  const k = e.key;
+  if (k === ' ') c.toggle();
+  else if (k === 'ArrowLeft') { if (e.shiftKey) c.step(-1); else c.jump(-2); }
+  else if (k === 'ArrowRight') { if (e.shiftKey) c.step(1); else c.jump(2); }
+  else if (k === '[') c.prevLap();
+  else if (k === ']') c.nextLap();
+  else if (k === 'o' || k === 'O') c.setOverlay(!c.state.overlayOn);
+  else if (k === 'f' || k === 'F') window.dispatchEvent(new Event('openlap:fullscreen'));
+  else if (k === 'm' || k === 'M') c.toggleMute();
+  else return false;
+  return true;
+}
 
 function CtlButton({ title, onClick, children, active }: {
   title: string; onClick: () => void; children: React.ReactNode; active?: boolean;
@@ -32,7 +49,12 @@ function CtlButton({ title, onClick, children, active }: {
 }
 
 /** The video with its gauges, and the controls under it. */
-export function PlayerView({ c }: { c: TelemetryController }) {
+export function PlayerView({ c, stageOverlay, showRefButton = true }: {
+  c: TelemetryController;
+  /** Drawn over the video, in its frame (the overlay editor's handles). */
+  stageOverlay?: (stage: HTMLElement) => ReactNode;
+  showRefButton?: boolean;
+}) {
   const { t } = useTranslation();
   const wrap = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -50,11 +72,13 @@ export function PlayerView({ c }: { c: TelemetryController }) {
   const laps = useStore(c.store, s => s.laps);
   const duration = useStore(c.store, s => s.duration);
   const [full, setFull] = useState(false);
+  const [stage, setStage] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!root.current) return;
     c.attach(root.current);
-    return () => c.detach();
+    setStage(c.player?.stage ?? null);
+    return () => { setStage(null); c.detach(); };
   }, [c]);
 
   useEffect(() => c.onFrame(f => {
@@ -102,6 +126,7 @@ export function PlayerView({ c }: { c: TelemetryController }) {
   return (
     <div ref={wrap} className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg bg-black">
       <div ref={root} className="min-h-0 flex-1" />
+      {stage && stageOverlay && createPortal(stageOverlay(stage), stage)}
       <div className="flex shrink-0 items-center gap-1 border-t border-white/10 bg-neutral-950 px-2 py-1.5 text-white">
         <CtlButton title={playing ? t('player.pauseKey') : t('player.playKey')} onClick={() => c.toggle()}>
           {playing ? <Pause /> : <Play />}
@@ -152,7 +177,9 @@ export function PlayerView({ c }: { c: TelemetryController }) {
         </Select>
         <CtlButton title={t('player.mute')} onClick={() => c.toggleMute()}>{muted ? <VolumeX /> : <Volume2 />}</CtlButton>
         <CtlButton title={t('player.gauges')} active={overlayOn} onClick={() => c.setOverlay(!overlayOn)}><Gauge /></CtlButton>
-        <CtlButton title={t('player.refVideo')} active={refVideoOn} onClick={() => c.showRefVideo(!refVideoOn)}><Columns2 /></CtlButton>
+        {showRefButton && (
+          <CtlButton title={t('player.refVideo')} active={refVideoOn} onClick={() => c.showRefVideo(!refVideoOn)}><Columns2 /></CtlButton>
+        )}
         <CtlButton title={t('player.fullscreen')} onClick={toggleFull}>{full ? <Minimize /> : <Maximize />}</CtlButton>
       </div>
     </div>

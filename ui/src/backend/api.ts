@@ -19,7 +19,8 @@ export const api = {
   getConfig: () => call<AppConfig>('get_config'),
   saveConfig: (patch: ConfigPatch) => call<null>('save_config', patch),
   getOverlay: () => call<OverlayLayout>('get_overlay'),
-  saveOverlay: (layout: OverlayLayout) => call<null>('save_overlay', layout),
+  saveOverlay: (layout: OverlayLayout, activePreset?: string) =>
+    call<null>('save_overlay', layout, ...(activePreset != null ? [activePreset] : [])),
   saveOverlayAs: (name: string, layout: OverlayLayout) => call<null>('save_overlay_as', name, layout),
   listPresets: () => call<string[]>('list_presets'),
   renamePreset: (oldName: string, newName: string) => call<null>('rename_preset', oldName, newName),
@@ -117,6 +118,7 @@ export const api = {
   getAboutInfo: () => call<AboutInfo>('get_about_info'),
   checkForUpdate: () => call<UpdateInfo>('check_for_update'),
   openUrl: (url: string) => call<null>('open_url', url),
+  openFolder: (path: string) => call<boolean>('open_folder', path),
 };
 
 export type Api = typeof api;

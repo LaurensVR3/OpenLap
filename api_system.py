@@ -322,6 +322,27 @@ class SystemMixin:
         import webbrowser
         webbrowser.open(url)
 
+    def open_folder(self, path: str) -> bool:
+        """Show a folder (the export folder) in the system's file manager.
+        Only an existing directory: never a file, so nothing is run."""
+        import os
+        import subprocess
+        import sys
+        path = os.path.abspath(str(path or ''))
+        if not path or not os.path.isdir(path):
+            return False
+        try:
+            if sys.platform == 'win32':
+                os.startfile(path)  # noqa: S606 - a directory opens in Explorer
+            elif sys.platform == 'darwin':
+                subprocess.Popen(['open', path])
+            else:
+                subprocess.Popen(['xdg-open', path])
+            return True
+        except OSError:
+            logger.debug('open_folder failed', exc_info=True)
+            return False
+
     # ── About ──────────────────────────────────────────────────────────────────
     def get_about_info(self) -> dict:
         """Return diagnostic strings for the About section."""

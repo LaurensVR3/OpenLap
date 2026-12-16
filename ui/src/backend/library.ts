@@ -9,7 +9,8 @@ import { activity } from '@/stores/activity';
 import { api } from './api';
 import { useBackendEvent } from './events';
 import { keys, queryClient } from './queries';
-import type { Library } from './types';
+import type { AppConfig, Library } from './types';
+import { useExportQueue } from '@/stores/exportQueue';
 
 let scanning: Promise<Library | null> | null = null;
 
@@ -160,6 +161,15 @@ export function useLibraryLifecycle() {
   });
   useBackendEvent<{ ok: boolean; message?: string }>('export_done', e => {
     activity().finish('export', e.ok, e.message || '');
+    // What was rendered leaves the queue; after a failure it all stays.
+    const q = useExportQueue.getState();
+    if (e.ok) q.dropPending(); else q.setPending(null);
+    // The export stopped any auto-sync: let it carry on.
+    const cfg = queryClient.getQueryData<AppConfig>(keys.config);
+    const lib = queryClient.getQueryData<Library>(keys.library);
+    const todo = (lib?.sessions || []).filter(s => s.matched && s.video_paths.length && s.sync_offset == null);
+    // (After a moment: the export's thread is still finishing when this arrives.)
+    if (cfg?.auto_sync_enabled && todo.length) setTimeout(() => { api.startAutoSync(todo as never).catch(() => {}); }, 1500);
   });
 
   useBackendEvent<{ value?: number; message?: string }>('aim_dll_progress', e => {
