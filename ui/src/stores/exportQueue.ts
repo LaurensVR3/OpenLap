@@ -88,6 +88,22 @@ export const useExportQueue = create<QueueState>()((set, get) => ({
     if (get().loaded) return;
     const items = ((await api.loadExportQueue().catch(() => [])) as QueueItem[]).filter(i => i && i.csv_path);
     set({ items: items.map(i => ({ ...i, scope: (i.scope || 'selected_lap') as ExportScope })), loaded: true });
+    // Items queued by OpenLap 0.x carry the lap's index, not its number
+    // (index 0 is usually the out-lap): look the number up once.
+    const old = get().items.filter(i => i.scope === 'selected_lap' && i.lap_num == null && i.lap_idx != null);
+    if (!old.length) return;
+    const found = new Map<string, Partial<QueueItem>>();
+    for (const csv of new Set(old.map(i => i.csv_path))) {
+      const laps = await api.getLaps(csv).catch(() => null);
+      for (const i of old.filter(x => x.csv_path === csv)) {
+        const lap = laps?.find(l => l.lap_idx === i.lap_idx);
+        if (lap) found.set(queueKey(i), { lap_num: lap.lap_num, duration: i.duration ?? lap.duration, is_best: lap.is_best });
+      }
+    }
+    if (!found.size) return;
+    const fixed = get().items.map(i => ({ ...i, ...found.get(queueKey(i)) }));
+    set({ items: fixed });
+    persist(fixed);
   },
   add: newItems => {
     const have = new Set(get().items.map(queueKey));

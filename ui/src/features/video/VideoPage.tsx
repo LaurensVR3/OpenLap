@@ -121,7 +121,7 @@ function Toolbar({ c, csv }: { c: TelemetryController; csv: string | null }) {
           if (!preset && before) toast(t('editor.switched', { name: v }), { action: { label: t('common.undo'), onClick: () => ed().doUndo() } });
         }}
       >
-        <SelectTrigger className="h-8 w-56 shrink-0" aria-label={t('editor.overlay')}>
+        <SelectTrigger className="labelled-select h-8 w-60 shrink-0" aria-label={t('editor.overlay')}>
           <span className="text-muted-foreground">{t('editor.overlay')}</span>
           <SelectValue />
         </SelectTrigger>
@@ -144,7 +144,7 @@ function Toolbar({ c, csv }: { c: TelemetryController; csv: string | null }) {
         </DropdownMenuContent>
       </DropdownMenu>
       <Select value={theme} onValueChange={v => ed().change(l => { l.theme = v; })}>
-        <SelectTrigger className="h-8 w-40 shrink-0" aria-label={t('editor.theme')}>
+        <SelectTrigger className="labelled-select h-8 w-40 shrink-0" aria-label={t('editor.theme')}>
           <span className="text-muted-foreground">{t('editor.theme')}</span>
           <SelectValue />
         </SelectTrigger>
@@ -159,7 +159,7 @@ function Toolbar({ c, csv }: { c: TelemetryController; csv: string | null }) {
           ed().change(l => { l.ref_mode = v; });
         }}
       >
-        <SelectTrigger className="h-8 w-60 min-w-40 shrink" aria-label={t('editor.reference')} title={t('editor.referenceHint')}>
+        <SelectTrigger className="labelled-select h-8 w-60 min-w-40 shrink" aria-label={t('editor.reference')} title={t('editor.referenceHint')}>
           <span className="text-muted-foreground">{t('telemetry.vs')}</span>
           <SelectValue />
         </SelectTrigger>

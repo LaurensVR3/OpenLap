@@ -248,6 +248,7 @@ export function EditLayer({ c, stage, unit, channels }: {
                 {HANDLES.map(hd => (
                   <span
                     key={hd}
+                    data-handle={hd}
                     className={cn(
                       'absolute size-2.5 rounded-[2px] border border-primary bg-background touch-none',
                       hd.includes('n') ? '-top-[5px]' : hd.includes('s') ? '-bottom-[5px]' : 'top-1/2 -mt-[5px]',

@@ -226,12 +226,11 @@ export function useQueueSession() {
   const { t } = useTranslation();
   const add = useExportQueue(q => q.add);
   return (s: LibrarySession, scope: ExportScope, lap?: LapInfo) => {
-    if (!s.video_paths.length) {
-      toast.error(t('queue.noVideo'));
-      return;
-    }
-    const n = add([makeItem(s, scope, { lap })]);
-    if (n) toast.success(t('queue.added', { what: t(`queue.scope.${scope}`, { lap: lap?.lap_num }) }));
+    // No video: the gauges alone, on a transparent background.
+    const overlayOnly = !s.video_paths.length;
+    const n = add([makeItem(s, scope, { lap, overlayOnly })]);
+    const what = t(`queue.scope.${scope}`, { lap: lap?.lap_num });
+    if (n) toast.success(t(overlayOnly ? 'queue.addedOverlay' : 'queue.added', { what }));
     else toast.info(t('queue.already'));
   };
 }
@@ -239,11 +238,11 @@ export function useQueueSession() {
 function QueueMenu({ s }: { s: LibrarySession }) {
   const { t } = useTranslation();
   const queue = useQueueSession();
-  const disabled = !s.video_paths.length;
+  const noVideo = !s.video_paths.length;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="outline" disabled={disabled} title={disabled ? t('queue.noVideo') : undefined}>
+        <Button size="sm" variant="outline" title={noVideo ? t('queue.noVideoHint') : undefined}>
           <ListPlus /> {t('detail.queue')} <ChevronDown className="opacity-60" />
         </Button>
       </DropdownMenuTrigger>
@@ -279,7 +278,7 @@ function Overview({ s }: { s: LibrarySession }) {
           selectedIdx={selectedLap}
           onSelect={l => select(s.csv_path, l.lap_idx)}
           onOpen={l => { select(s.csv_path, l.lap_idx); navigate('/telemetry'); }}
-          onQueue={hasVideo ? l => queue(s, 'selected_lap', l) : undefined}
+          onQueue={l => queue(s, 'selected_lap', l)}
         />
       </section>
       <section className="flex flex-col gap-4">

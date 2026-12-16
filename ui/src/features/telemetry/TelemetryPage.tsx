@@ -117,7 +117,7 @@ export function TelemetryPage() {
               c.setRefMode(v as RefMode);
             }}
           >
-            <SelectTrigger className="h-9 w-60" aria-label={t('telemetry.reference')}>
+            <SelectTrigger className="labelled-select h-9 w-60" aria-label={t('telemetry.reference')}>
               <span className="text-muted-foreground">{t('telemetry.vs')}</span>
               <SelectValue />
             </SelectTrigger>

@@ -1,7 +1,11 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Monitor, Moon, Palette, Sun } from 'lucide-react';
+import { CloudDownload, FolderSearch, Monitor, Moon, Palette, Play, Sun } from 'lucide-react';
+import { api } from '@/backend/api';
+import { scanLibrary } from '@/backend/library';
+import { startExport } from '@/features/video/exporting';
+import { useExportQueue } from '@/stores/exportQueue';
 import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut,
 } from '@/components/ui/command';
@@ -60,7 +64,13 @@ export function CommandPalette() {
     setOpen(false);
     fn();
   };
-  const extra = open ? [...extraSources].flatMap(s => s()) : [];
+  const queued = useExportQueue(q => q.items.length);
+  const actions: PaletteEntry[] = [
+    { id: 'scan', group: t('command.actions'), label: t('command.scan'), icon: FolderSearch, run: () => { scanLibrary(); } },
+    { id: 'racebox', group: t('command.actions'), label: t('command.racebox'), icon: CloudDownload, run: () => { api.downloadRaceboxSessions().catch(() => {}); } },
+    ...(queued ? [{ id: 'export', group: t('command.actions'), label: t('command.export', { count: queued }), icon: Play, run: () => { startExport(); } }] : []),
+  ];
+  const extra = open ? [...actions, ...[...extraSources].flatMap(s => s())] : [];
   const groups = [...new Set(extra.map(e => e.group))];
   const modKey = platform === 'mac' ? '⌘' : 'Ctrl ';
 

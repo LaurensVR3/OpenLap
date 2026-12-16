@@ -81,8 +81,9 @@ function AddFromSession({ session, laps, lapIdx }: { session: LibrarySession; la
   const onExportNow = async () => {
     const it = item();
     if (!it) return;
+    // Only this one: anything already queued waits for "Export the queue".
     add([it]);
-    await startExport();
+    await startExport([it]);
   };
 
   return (

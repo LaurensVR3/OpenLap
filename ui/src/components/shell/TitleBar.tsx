@@ -4,6 +4,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { useUi } from '@/stores/ui';
 import { cn } from '@/lib/utils';
 import { drawsWindowControls, platform, windowControls } from './window';
+import { ActivityIndicator } from './ActivityIndicator';
 
 /** The top bar: global search (Ctrl+K) and, on Windows/Linux, the window buttons.
  *  Empty space drags the window. */
@@ -32,6 +33,7 @@ export function TitleBar() {
         <Kbd>{platform === 'mac' ? '⌘K' : 'Ctrl K'}</Kbd>
       </button>
       <div data-tauri-drag-region className="h-full flex-1" />
+      <ActivityIndicator />
       {controls && (
         <div className="flex h-full">
           <WindowButton label={t('app.minimize')} onClick={windowControls.minimize}>

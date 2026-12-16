@@ -4,6 +4,7 @@
  * backend's progress events.
  */
 import { useEffect } from 'react';
+import { toast } from 'sonner';
 import i18n from '@/app/i18n';
 import { activity } from '@/stores/activity';
 import { api } from './api';
@@ -144,6 +145,8 @@ export function useLibraryLifecycle() {
   });
   useBackendEvent<{ ok: boolean; message?: string; n_downloaded?: number }>('racebox_done', e => {
     activity().finish('racebox', e.ok, e.message || '');
+    if (e.ok) toast.success(e.message || i18n.t('activity.raceboxDone'));
+    else toast.error(e.message || i18n.t('activity.raceboxFailed'));
     if (e.ok && (e.n_downloaded ?? 0) > 0) scanLibrary();
   });
 
@@ -161,6 +164,10 @@ export function useLibraryLifecycle() {
   });
   useBackendEvent<{ ok: boolean; message?: string }>('export_done', e => {
     activity().finish('export', e.ok, e.message || '');
+    const dir = queryClient.getQueryData<AppConfig>(keys.config)?.export_path;
+    const show = dir ? { action: { label: i18n.t('activity.showFiles'), onClick: () => { api.openFolder(dir); } } } : {};
+    if (e.ok) toast.success(e.message || i18n.t('activity.exportDone'), show);
+    else toast.error(e.message || i18n.t('activity.exportFailed'), show);
     // What was rendered leaves the queue; after a failure it all stays.
     const q = useExportQueue.getState();
     if (e.ok) q.dropPending(); else q.setPending(null);

@@ -228,3 +228,14 @@
     background: transparent;
   }
 }
+
+/* A select trigger with a label before its value ("vs  Personal best…"):
+   the value takes the rest of the width and ends in an ellipsis. */
+.labelled-select > [data-slot='select-value'] {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}

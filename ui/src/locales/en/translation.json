@@ -48,7 +48,11 @@
     "theme": "Theme",
     "toggleTheme": "Toggle light / dark",
     "themeSystem": "Use system theme",
-    "openDesign": "Open the design system"
+    "openDesign": "Open the design system",
+    "scan": "Scan folders for new sessions",
+    "racebox": "Download new sessions from RaceBox",
+    "export_one": "Export the queue ({{count}} item)",
+    "export_other": "Export the queue ({{count}} items)"
   },
   "theme": {
     "system": "System",
@@ -160,7 +164,22 @@
     "channelSyncing": "Syncing the second file of {{label}}…",
     "channelSyncMatched": "✓ Synced on {{channel}}: {{offset}} s ({{conf}}×)",
     "channelSyncNoMatch": "✗ No confident match between the two files",
-    "channelSyncDone": "Second file sync finished"
+    "channelSyncDone": "Second file sync finished",
+    "busy": "Working in the background",
+    "show": "Show",
+    "showFiles": "Show files",
+    "exportDone": "Export finished",
+    "exportFailed": "Export failed",
+    "raceboxDone": "RaceBox download finished",
+    "raceboxFailed": "RaceBox download failed",
+    "kind": {
+      "export": "Exporting",
+      "racebox": "Downloading from RaceBox",
+      "autoSync": "Auto-syncing videos",
+      "channelSync": "Syncing a second file",
+      "scan": "Scanning folders",
+      "aimDll": "Downloading AIM's reader"
+    }
   },
   "data": {
     "scan": "Scan",
@@ -334,7 +353,9 @@
       "all_laps": "Every lap (one file each)",
       "lap_range": "Laps {{from}}–{{to}}",
       "full": "Whole session"
-    }
+    },
+    "addedOverlay": "Added to the export queue: {{what}} (gauges only: this session has no video)",
+    "noVideoHint": "No video for this session: exports are the gauges alone (transparent .mov)"
   },
   "convert": {
     "title": "This AIM file needs converting",
