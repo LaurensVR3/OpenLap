@@ -1131,6 +1131,8 @@ def _feed_overlay_frames(proc, renderer, ctx, session, job, dt_state,
                     'FFmpeg accepting frames %.1fs, preparing frames %.1fs',
                     written, total, written / total if total else 0.0,
                     timing['draw_wait'], timing['ffmpeg_write'], timing['prepare'])
+        if hasattr(renderer, 'pipeline_report'):
+            logger.info('gauge pipeline: %s', renderer.pipeline_report())
         return written, early
 
     pending = None

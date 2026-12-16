@@ -148,11 +148,11 @@ def test_a_frame_with_the_wrong_number_of_pixels_fails_the_export(renderer):
 def test_the_page_needs_the_token(renderer):
     ctx, _ = _ctx()
     renderer.start_job(ctx)
-    port = renderer._server.server_address[1]
+    host, port = renderer._server.server_address[:2]
     with pytest.raises(urllib.error.HTTPError) as e:
-        urllib.request.urlopen(f'http://127.0.0.1:{port}/export.html?t=wrong', timeout=5)
+        urllib.request.urlopen(f'http://{host}:{port}/export.html?t=wrong', timeout=5)
     assert e.value.code == 404
-    req = urllib.request.Request(f'http://127.0.0.1:{port}/frame?t=wrong&seq=1&k=0',
+    req = urllib.request.Request(f'http://{host}:{port}/frame?t=wrong&seq=1&k=0',
                                  data=b'\0\0\0\0', method='POST')
     with pytest.raises(urllib.error.HTTPError) as e:
         urllib.request.urlopen(req, timeout=5)
@@ -162,12 +162,12 @@ def test_the_page_needs_the_token(renderer):
 def test_only_the_gauge_scripts_are_served(renderer):
     ctx, _ = _ctx()
     renderer.start_job(ctx)
-    port = renderer._server.server_address[1]
-    with urllib.request.urlopen(f'http://127.0.0.1:{port}/js/gauges/dial.js', timeout=5) as r:
+    host, port = renderer._server.server_address[:2]
+    with urllib.request.urlopen(f'http://{host}:{port}/js/gauges/dial.js', timeout=5) as r:
         assert b'GaugeDial' in r.read()
     for path in ('/js/../../webview_api.py', '/js/pages/editor.js', '/js/gauges/image.js'):
         with pytest.raises(urllib.error.HTTPError):
-            urllib.request.urlopen(f'http://127.0.0.1:{port}{path}', timeout=5)
+            urllib.request.urlopen(f'http://{host}:{port}{path}', timeout=5)
 
 
 def test_a_crashed_page_fails_the_export_at_once(renderer):
@@ -178,8 +178,8 @@ def test_a_crashed_page_fails_the_export_at_once(renderer):
     renderer.start_job(ctx)
     renderer.pages and setattr(renderer.pages[0], 'stop', True)   # nobody draws
     b = renderer.submit([_frame(1.0)])
-    port = renderer._server.server_address[1]
-    req = urllib.request.Request(f'http://127.0.0.1:{port}/log?t={renderer._token}&fatal=1',
+    host, port = renderer._server.server_address[:2]
+    req = urllib.request.Request(f'http://{host}:{port}/log?t={renderer._token}&fatal=1',
                                  data=b'worker error: out of memory', method='POST')
     urllib.request.urlopen(req, timeout=5).read()
     t0 = time.monotonic()

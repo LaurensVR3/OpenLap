@@ -95,6 +95,8 @@ class _Batch:
         self.done = threading.Event()
         self.renderer = renderer
         self.error: Optional[str] = None            # the page failed: no frames will come
+        import time
+        self.t = {'submit': time.monotonic()}       # when it was submitted, fetched, ...
 
     def get(self, timeout: float = 120.0):
         """Each frame's atlas as raw RGBA, in order, as a generator: write
@@ -146,6 +148,7 @@ class CanvasRenderer:
         self._tiles = {}                           # gauge idx → tile dict
         self._window = None
         self._server = None
+        self._stats: list = []                     # finished batches' timestamps (pipeline_report)
         self._opened_at = None                     # monotonic time the page was opened
         self._page_seen = None                     # ... and it first asked for frames
         self.closed = False
@@ -186,6 +189,18 @@ class CanvasRenderer:
             self._server = None
 
     # ── per export ────────────────────────────────────────────────────────
+    def pipeline_report(self) -> str:
+        """Where the batches since the last call spent their time: waiting
+        for the page to fetch them, and the page drawing them."""
+        with self._lock:
+            st, self._stats = self._stats, []
+        if not st:
+            return 'no batches'
+        n = len(st)
+        avg = lambda a, b: sum(t[b] - t[a] for t in st) / n * 1000
+        return (f'{n} batches: waited for the page {avg("submit", "fetched"):.0f} ms, '
+                f'first frame back {avg("fetched", "first"):.0f} ms, all back {avg("fetched", "done"):.0f} ms')
+
     def start_job(self, ctx: dict):
         """A new export: its atlas size and tiles. Forget what was sent."""
         import numpy as np
@@ -297,7 +312,9 @@ class CanvasRenderer:
                 self._lock.wait(left)
             if self.closed:
                 return None
-            msg = dict(self._queue.pop(0).msg)
+            b = self._queue.pop(0)
+            b.t['fetched'] = time.monotonic()
+            msg = dict(b.msg)
             if self._job is not None:
                 msg['job'] = self._job
                 self._job = None
@@ -316,6 +333,7 @@ class CanvasRenderer:
             self._queue.clear()
 
     def _frame_result(self, seq: int, k: int, data: bytes):
+        import time
         try:
             data = self._decode(data)
         except CanvasRenderError as e:
@@ -326,8 +344,11 @@ class CanvasRenderer:
                 return
             b.results[k] = data
             b.left -= 1
+            b.t.setdefault('first', time.monotonic())
             if b.left == 0:
                 self._pending.pop(seq, None)
+                b.t['done'] = time.monotonic()
+                self._stats.append(b.t)
                 b.done.set()
 
 
