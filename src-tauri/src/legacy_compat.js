@@ -4,8 +4,9 @@
 // 'pywebviewready' fires once the page's scripts have run.
 (function () {
   if (window.__OPENLAP_COMPAT__ || !window.__TAURI_INTERNALS__) return;
-  // Only the app's own page, not the windows the backend opens.
-  if (!/^(tauri:|https?:\/\/tauri\.localhost)/.test(location.href)) return;
+  // Only the app's own page (or, in `tauri dev`, Vite's: tauri.conf.json's
+  // devUrl), not the windows the backend opens.
+  if (!/^(tauri:|https?:\/\/tauri\.localhost\/|http:\/\/(127\.0\.0\.1|localhost):1420\/)/.test(location.href)) return;
   window.__OPENLAP_COMPAT__ = true;
   const T = window.__TAURI_INTERNALS__;
 

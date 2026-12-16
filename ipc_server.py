@@ -19,7 +19,8 @@ so a slow one (a scan) never holds up the others.
 stdout carries only this protocol. protect_stdout() keeps the real stdout
 for it and points file descriptor 1 and sys.stdout at stderr, so a stray
 print() or a child process that inherits stdout (FFmpeg) cannot write into
-the middle of a message.
+the middle of a message. protect_stdin() does the same for stdin (see there
+for the Windows hang it prevents).
 """
 from __future__ import annotations
 
@@ -78,12 +79,46 @@ def dumps(obj) -> str:
         return json.dumps(_finite(plain), allow_nan=False, separators=(',', ':'))
 
 
-# ── stdout ───────────────────────────────────────────────────────────────────
+# ── stdin / stdout ────────────────────────────────────────────────────────────
+def _set_std_handle(which: int, fd: int) -> None:
+    """Point a Windows standard handle (-10 input, -11 output) at *fd*:
+    os.dup2 moves the file descriptor, not always the process's handle."""
+    if sys.platform != 'win32':
+        return
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+    set_std = ctypes.windll.kernel32.SetStdHandle
+    set_std.argtypes = (wintypes.DWORD, wintypes.HANDLE)
+    set_std.restype = wintypes.BOOL
+    set_std(which & 0xFFFFFFFF, msvcrt.get_osfhandle(fd))
+
+
+def protect_stdin() -> IO[bytes]:
+    """The protocol's own input; fd 0 and the standard input handle now read
+    the null device.
+
+    On Windows a thread blocked reading a pipe holds the pipe: anything else
+    that touches it waits until the read returns. Every DLL linked with the
+    static C runtime asks the type of the standard handles as it loads, so
+    importing an extension module (numpy, scipy, PIL) while the reader waits
+    for the app's next message hung until that message came. The reader now
+    has a handle of its own that nothing else touches; a child process
+    (FFmpeg) can no longer read the protocol either."""
+    proto_fd = os.dup(0)
+    null_fd = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(null_fd, 0)
+    os.close(null_fd)
+    _set_std_handle(-10, 0)
+    return os.fdopen(proto_fd, 'rb')
+
+
 def protect_stdout() -> IO[bytes]:
     """The protocol's own stream; fd 1 and sys.stdout now go to stderr."""
     sys.stdout.flush()
     proto_fd = os.dup(1)
     os.dup2(2, 1)
+    _set_std_handle(-11, 1)
     sys.stdout = sys.stderr
     return os.fdopen(proto_fd, 'wb', buffering=0)
 
@@ -170,7 +205,7 @@ def serve_stdio() -> int:
     """`main.py --serve`: run the API for the app over stdin/stdout."""
     import host as host_mod
     out = protect_stdout()
-    inp = sys.stdin.buffer
+    inp = protect_stdin()
     from webview_api import WebviewAPI
     api = WebviewAPI()
     server = IpcServer(api, inp, out)
@@ -202,7 +237,7 @@ def self_test_stdio(argv: list) -> int:
     import host as host_mod
     import self_test
     out = protect_stdout()
-    server = IpcServer(None, sys.stdin.buffer, out)
+    server = IpcServer(None, protect_stdin(), out)
     stdio_host = host_mod.StdioHost(server.send)
     server.on_host_message = stdio_host.on_message
     host_mod.set_host(stdio_host)

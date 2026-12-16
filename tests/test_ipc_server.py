@@ -246,6 +246,35 @@ def test_protect_stdout_moves_prints_off_the_protocol(tmp_path):
     assert 'stray print' in err and 'raw fd write' in err and 'child' in err
 
 
+def test_imports_do_not_wait_for_the_reader(tmp_path):
+    # On Windows, loading an extension module (numpy) while a thread waits
+    # on a read of the stdin pipe hung until the next line arrived.
+    code = ('import ipc_server, sys, threading, time\n'
+            'inp = ipc_server.protect_stdin()\n'
+            'got = []\n'
+            't = threading.Thread(target=lambda: got.append(inp.readline()), daemon=True)\n'
+            't.start(); time.sleep(0.3)\n'
+            'import numpy\n'
+            'print("IMPORTED", flush=True)\n'
+            't.join(30)\n'
+            'print(got[0].decode().strip(), sys.stdin.read() == "", flush=True)\n')
+    proc = subprocess.Popen([sys.executable, '-c', code], cwd=str(ROOT), stdin=subprocess.PIPE,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    watchdog = threading.Timer(60, proc.kill)    # a hang fails, not blocks, the suite
+    watchdog.start()
+    try:
+        # Nothing is written until the import has finished.
+        assert proc.stdout.readline().strip() == b'IMPORTED'
+        proc.stdin.write(b'{"kind":"shutdown"}\n')
+        proc.stdin.flush()
+        assert proc.stdout.readline().split() == [b'{"kind":"shutdown"}', b'True']
+        assert proc.wait(30) == 0
+    finally:
+        watchdog.cancel()
+        if proc.poll() is None:
+            proc.kill()
+
+
 # ── Development bridge (main.py --serve-http) ────────────────────────────────
 
 class _BridgeApi:
