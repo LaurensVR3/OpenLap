@@ -28,3 +28,13 @@ frontend/.index_v*.html
 
 # Inno Setup installer output
 installer/Output/
+
+# Design renders kept locally for reference (OpenLap 2.0)
+/[Ii]nspiration/
+
+# OpenLap 2.0: Tauri shell, React UI and the export page bundle
+src-tauri/target/
+src-tauri/gen/
+src-tauri/resources/backend/
+ui/dist/
+export_page/
