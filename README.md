@@ -30,7 +30,7 @@ Point it at your telemetry files and a folder of race videos, and it matches ses
 >
 > Found a bug or missing something? [Tell us in an issue](https://github.com/LaurensVR3/OpenLap/issues/new) and mention that you use 1.0.0-dev.
 
-**New in 1.0.0-dev:** compare two laps side by side, with their videos at the same place on track
+**The new look of 1.0.0-dev:** the Telemetry page, comparing two laps at the same place on track
 
 <a href="https://github.com/LaurensVR3/OpenLap/releases/tag/v1.0.0-dev"><img src="docs/readme/telemetry.webp" alt="Telemetry in OpenLap 1.0.0-dev: two laps' videos side by side, with gauges, lap and sector times, speed and G-force traces and a track map of time gained and lost" width="100%"></a>
 
