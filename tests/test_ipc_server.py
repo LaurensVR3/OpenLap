@@ -223,9 +223,9 @@ def test_backend_serves_calls_and_quits_on_shutdown(tmp_path):
         _send(proc, {'kind': 'call', 'id': 3, 'method': 'open_folder_dialog', 'args': ['']})
         req = _read(proc)
         assert req['kind'] == 'host' and req['op'] == 'pick_folder'
-        _send(proc, {'kind': 'reply', 'id': req['id'], 'ok': True, 'result': 'C:/data'})
+        _send(proc, {'kind': 'reply', 'id': req['id'], 'ok': True, 'result': str(tmp_path)})
         assert _read(proc) == {'kind': 'result', 'id': 3, 'ok': True,
-                               'result': os.path.normpath('C:/data')}
+                               'result': str(tmp_path.resolve())}
         _send(proc, {'kind': 'shutdown'})
         assert proc.wait(15) == 0
     finally:
