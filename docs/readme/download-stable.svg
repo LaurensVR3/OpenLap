@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="320" viewBox="0 0 700 320" role="img" aria-label="Download OpenLap 0.4.1, the stable version" fill="none">
+<title>Download OpenLap 0.4.1, the stable version</title>
+<defs><clipPath id="c"><rect width="700" height="320" rx="20"/></clipPath></defs>
+<g clip-path="url(#c)">
+<rect x="1" y="1" width="698" height="318" rx="19" fill="#1A2029" stroke="#343D49" stroke-width="2"/>
+<path d="M410.0 241.9 L412.8 235.9 L415.6 230.4 L418.5 225.2 L421.3 220.4 L424.1 215.8 L426.9 211.4 L429.7 207.2 L432.5 203.2 L435.4 199.2 L438.2 195.4 L441.0 191.7 L443.8 188.0 L446.6 184.5 L449.5 181.0 L452.3 187.8 L455.1 199.0 L457.9 210.1 L460.7 221.3 L463.5 232.4 L466.4 226.3 L469.2 221.3 L472.0 217.2 L474.8 213.5 L477.6 210.2 L480.5 207.1 L483.3 204.2 L486.1 201.5 L488.9 198.9 L491.7 196.3 L494.5 193.9 L497.4 191.5 L500.2 189.2 L503.0 187.0 L505.8 184.8 L508.6 182.7 L511.5 180.6 L514.3 196.5 L517.1 220.0 L519.9 243.6 L522.7 267.1 L525.5 290.7 L528.4 277.7 L531.2 267.1 L534.0 258.4 L536.8 250.8 L539.6 243.8 L542.5 237.3 L545.3 231.2 L548.1 225.4 L550.9 219.8 L553.7 214.5 L556.5 209.3 L559.4 204.3 L562.2 199.5 L565.0 194.8 L567.8 190.2 L570.6 185.7 L573.5 181.3 L576.3 190.4 L579.1 205.3 L581.9 220.2 L584.7 235.0 L587.5 249.9 L590.4 241.7 L593.2 235.0 L596.0 229.5 L598.8 224.7 L601.6 220.3 L604.5 216.2 L607.3 212.3 L610.1 208.7 L612.9 205.1 L615.7 201.8 L618.5 198.5 L621.4 195.4 L624.2 192.3 L627.0 189.3 L629.8 186.4 L632.6 183.6 L635.5 180.8 L638.3 194.8 L641.1 215.8 L643.9 236.9 L646.7 258.0 L649.5 279.0 L652.4 267.4 L655.2 257.9 L658.0 250.2 L660.8 243.3 L663.6 237.1 L666.5 231.3 L669.3 225.8 L672.1 220.6 L674.9 215.6 L677.7 210.8 L680.5 206.2 L683.4 201.8 L686.2 197.4 L689.0 193.2 L691.8 189.1 L694.6 185.1 L697.5 181.2 L700.3 188.7 L703.1 201.1 L705.9 213.5 L708.7 225.9 L711.5 238.3 L714.4 231.4 L717.2 225.8 L720.0 221.3" stroke="#343D49" stroke-width="5" stroke-linejoin="round"/>
+<rect x="36" y="34" width="106" height="38" rx="19" fill="#12804A"/>
+<text x="89" y="60" text-anchor="middle" font-family="Inter,'Segoe UI',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="#fff">Stable</text>
+<text x="34" y="150" font-family="Inter,'Segoe UI',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="76" font-weight="800" letter-spacing="-2.5" fill="#fff">0.4.1</text>
+<text x="36" y="188" font-family="Inter,'Segoe UI',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="23" font-weight="500" fill="#C3CAD4">The version for everyday use.</text>
+<text x="36" y="218" font-family="Inter,'Segoe UI',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="23" font-weight="500" fill="#C3CAD4">Windows 10 and 11.</text>
+<rect x="36" y="244" width="186" height="50" rx="10" fill="#fff"/>
+<path d="M62 258 v17 m-8 -8 l8 8 l8 -8 M53 281 h18" stroke="#0E1116" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="88" y="277" font-family="Inter,'Segoe UI',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="22" font-weight="700" fill="#0E1116">Download</text>
+</g>
+</svg>
