@@ -322,7 +322,7 @@ export function VideoSyncPanel({ s }: { s: LibrarySession }) {
 
       <div className="flex flex-wrap gap-2">
         {s.sync_offset != null && s.sync_source !== 'camera' && (
-          <Button variant="outline" size="sm" onClick={unset}><RotateCcw /> {t('sync.unset')}</Button>
+          <Button variant="outline" size="sm" onClick={unset}><RotateCcw /> {t('sync.clear')}</Button>
         )}
         {s.sync_offset == null && !syncingThis && (
           <Button variant="outline" size="sm" onClick={retry}><Sparkles /> {t('sync.retry')}</Button>
