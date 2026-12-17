@@ -9,11 +9,11 @@ import pytest
 
 @pytest.fixture
 def api(tmp_config_dir, monkeypatch):
-    import app_config
+    from openlap import app_config
     monkeypatch.setattr(app_config, 'FILE_META_CACHE_FILE', tmp_config_dir / 'meta.json')
     monkeypatch.setattr(app_config, 'SCAN_CACHE_FILE', tmp_config_dir / 'scan.json')
-    from webview_api import WebviewAPI
-    return WebviewAPI()
+    from openlap.api.backend import BackendAPI
+    return BackendAPI()
 
 
 def _sessions(tmp_path, racebox_car_csv_path, n=2):
@@ -28,13 +28,13 @@ def _sessions(tmp_path, racebox_car_csv_path, n=2):
 
 
 def test_saving_the_scan_cache_fills_in_missing_track_names(api, tmp_path, racebox_car_csv_path):
-    from app_config import load_scan_cache
+    from openlap.app_config import load_scan_cache
     api.save_sessions_cache(_sessions(tmp_path, racebox_car_csv_path))
     assert [s['track'] for s in load_scan_cache()['sessions']] == ['Spa-Francorchamps'] * 2
 
 
 def test_a_track_name_already_set_is_kept(api, tmp_path, racebox_car_csv_path):
-    from app_config import load_scan_cache
+    from openlap.app_config import load_scan_cache
     sessions = _sessions(tmp_path, racebox_car_csv_path, n=1)
     sessions[0]['track'] = 'Spa (renamed)'
     api.save_sessions_cache(sessions)
@@ -42,8 +42,8 @@ def test_a_track_name_already_set_is_kept(api, tmp_path, racebox_car_csv_path):
 
 
 def test_personal_best_reference_is_found_after_a_rescan(api, tmp_path, racebox_car_csv_path):
-    from app_config import load_scan_cache
-    from reference_resolver import resolve_reference_lap
+    from openlap.app_config import load_scan_cache
+    from openlap.library.reference_resolver import resolve_reference_lap
     sessions = _sessions(tmp_path, racebox_car_csv_path)
     api.save_sessions_cache(sessions)
 
@@ -55,8 +55,8 @@ def test_personal_best_reference_is_found_after_a_rescan(api, tmp_path, racebox_
 
 
 def test_personal_best_loads_only_the_fastest_session_once_indexed(api, tmp_path, racebox_car_csv_path):
-    from app_config import load_scan_cache
-    from reference_resolver import resolve_reference_lap
+    from openlap.app_config import load_scan_cache
+    from openlap.library.reference_resolver import resolve_reference_lap
     sessions = _sessions(tmp_path, racebox_car_csv_path, n=3)
     api.save_sessions_cache(sessions)
     current = api._load_session(sessions[0]['csv_path'])
@@ -81,10 +81,10 @@ def test_personal_best_loads_only_the_fastest_session_once_indexed(api, tmp_path
 
 def test_best_lap_index_survives_a_restart_and_notices_changed_files(tmp_path, racebox_car_csv_path):
     import os
-    from best_lap_index import BestLapIndex
+    from openlap.library.best_lap_index import BestLapIndex
     p = tmp_path / 's.csv'
     shutil.copy(racebox_car_csv_path, p)
-    from session_loader import load_file
+    from openlap.telemetry.session_loader import load_file
 
     calls = []
     def load(path):
@@ -133,10 +133,10 @@ def test_sessions_at_track_lists_the_current_one_first_with_best_laps(api, tmp_p
 
 
 def test_session_notes_are_kept_and_cleared(tmp_path, monkeypatch):
-    import app_config
+    from openlap import app_config
     monkeypatch.setattr(app_config, 'CONFIG_FILE', tmp_path / 'config.json')
-    from webview_api import WebviewAPI
-    api = WebviewAPI.__new__(WebviewAPI)
+    from openlap.api.backend import BackendAPI
+    api = BackendAPI.__new__(BackendAPI)
     import threading
     api._config_lock = threading.Lock()
     api._config = app_config.AppConfig()

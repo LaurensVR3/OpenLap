@@ -12,7 +12,7 @@ use tauri::{Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder};
 
 use sidecar::{Backend, Status};
 
-/// Call a backend API method (a public method of webview_api.WebviewAPI).
+/// Call a backend API method (a public method of openlap.api.backend.BackendAPI).
 /// The result reaches the page as the backend wrote it.
 #[tauri::command]
 async fn py_call(
@@ -39,36 +39,19 @@ fn host_eval_result(app: tauri::AppHandle, id: u64, ok: bool, value: Value) {
     host::eval_result(&app, id, ok, value);
 }
 
-/// The old (0.x) UI runs inside this shell through this shim until the
-/// React UI replaces it: window.pywebview.api calls go to py_call, and the
-/// backend's events arrive as the CustomEvents that UI listens for.
-const LEGACY_COMPAT_JS: &str = include_str!("legacy_compat.js");
-
 /// The main window: the React UI with its own title bar (frameless on
 /// Windows and Linux; macOS keeps its traffic lights over our bar).
-/// `OPENLAP_LEGACY_UI=1` opens the old UI instead, through the pywebview
-/// shim, to compare the two while 2.0 is being built.
 fn main_window(app: &tauri::App) -> tauri::Result<()> {
-    let legacy = std::env::var("OPENLAP_LEGACY_UI").is_ok_and(|v| v == "1");
-    let url = if legacy { "legacy/index.html" } else { "index.html" };
-    let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(url.into()))
+    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("OpenLap")
         .inner_size(1440.0, 900.0)
         .min_inner_size(1100.0, 700.0);
-    if legacy {
-        builder = builder.initialization_script(LEGACY_COMPAT_JS);
-    } else {
-        #[cfg(target_os = "macos")]
-        {
-            builder = builder
-                .title_bar_style(tauri::TitleBarStyle::Overlay)
-                .hidden_title(true);
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            builder = builder.decorations(false).shadow(true);
-        }
-    }
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.decorations(false).shadow(true);
     builder.build()?;
     Ok(())
 }

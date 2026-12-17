@@ -4,17 +4,17 @@ import shutil
 
 import pytest
 
-import api_common
-import webview_api
-from video_renderer import VideoInfo
+from openlap.api import common
+from openlap.api import backend
+from openlap.export.video_renderer import VideoInfo
 
 
 @pytest.fixture
 def api(tmp_config_dir, monkeypatch):
-    import app_config
+    from openlap import app_config
     monkeypatch.setattr(app_config, 'FILE_META_CACHE_FILE', tmp_config_dir / 'meta.json')
     monkeypatch.setattr(app_config, 'SCAN_CACHE_FILE', tmp_config_dir / 'scan.json')
-    return webview_api.WebviewAPI()
+    return backend.BackendAPI()
 
 
 @pytest.fixture
@@ -28,7 +28,7 @@ def clips(tmp_path, monkeypatch):
         name = path.replace('\\', '/').rsplit('/', 1)[-1]
         return VideoInfo(width=2720, height=2040, fps=30, duration=durations[name], has_audio=True)
 
-    import video_renderer
+    from openlap.export import video_renderer
     monkeypatch.setattr(video_renderer, 'probe_video', fake_probe)
     paths = []
     for name in durations:
@@ -41,7 +41,7 @@ def clips(tmp_path, monkeypatch):
 def test_clips_are_laid_end_to_end(api, clips):
     paths, _ = clips
     for p in paths:
-        api_common._register_known_video_path(p)
+        common._register_known_video_path(p)
     tl = api.get_video_timeline(paths)
     assert [c['start'] for c in tl['clips']] == pytest.approx([0.0, 409.1, 818.3])
     assert tl['duration'] == pytest.approx(975.3)
@@ -51,7 +51,7 @@ def test_clips_are_laid_end_to_end(api, clips):
 def test_each_clip_is_probed_once(api, clips):
     paths, calls = clips
     for p in paths:
-        api_common._register_known_video_path(p)
+        common._register_known_video_path(p)
     api.get_video_timeline(paths)
     api.get_video_timeline(paths)
     assert len(calls) == 3
@@ -61,15 +61,15 @@ def test_a_video_the_app_does_not_know_is_not_read_and_ends_the_timeline(api, cl
     """Page script must not get any file it names probed or served; and every
     clip after a missing one would start at the wrong time, so none follow."""
     paths, calls = clips
-    api_common._register_known_video_path(paths[0])
-    api_common._register_known_video_path(paths[2])
+    common._register_known_video_path(paths[0])
+    common._register_known_video_path(paths[2])
     tl = api.get_video_timeline(paths)
     assert [c['path'] for c in tl['clips']] == [paths[0]]
     assert paths[1] not in calls
 
 
 def test_the_reference_lap_is_resolved_once_per_session(api, tmp_path, racebox_car_csv_path, monkeypatch):
-    import reference_resolver
+    from openlap.library import reference_resolver
     csv = tmp_path / 's.csv'
     shutil.copy(racebox_car_csv_path, csv)
     real = reference_resolver.resolve_reference_lap

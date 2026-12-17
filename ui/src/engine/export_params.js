@@ -1,9 +1,5 @@
 /**
  * export_params.js — builds the params object passed to API.startExport().
- *
- * Extracted as a standalone module (rather than living inline in editor.js,
- * which is where exports are now triggered from) so it can be unit-tested
- * without mounting editor.js's full video/canvas page lifecycle.
  */
 export function buildExportParams({ items, cfg, layout }) {
   cfg    = cfg    || {};

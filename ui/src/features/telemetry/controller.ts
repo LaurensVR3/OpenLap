@@ -5,8 +5,6 @@
  * reference lap's own video kept beside the main one at the same place on
  * track. React reads its state from a store; per-frame positions go to
  * frame listeners (cursor, map dots, clock) without re-rendering.
- *
- * Ported from the 0.x Analysis page (frontend/js/pages/analysis.js).
  */
 import { createStore } from 'zustand/vanilla';
 import { api } from '@/backend/api';

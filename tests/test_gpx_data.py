@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from gpx_data import is_gpx, load_gpx
-from exceptions import NoDataRowsError, MissingHeaderError
+from openlap.loaders.gpx import is_gpx, load_gpx
+from openlap.exceptions import NoDataRowsError, MissingHeaderError
 
 FIXTURES = Path(__file__).parent / "fixtures"
 GPX_PATH          = str(FIXTURES / "sample.gpx")
@@ -192,7 +192,7 @@ def test_load_gpx_corrupt_xml_raises(tmp_path):
 # ── session_scanner integration ────────────────────────────────────────────────
 
 def test_scan_csvs_finds_gpx(tmp_path):
-    from session_scanner import scan_csvs
+    from openlap.library.session_scanner import scan_csvs
     import shutil
     shutil.copy(GPX_PATH, tmp_path / "track.gpx")
     results = scan_csvs(str(tmp_path))
@@ -201,12 +201,12 @@ def test_scan_csvs_finds_gpx(tmp_path):
 
 
 def test_csv_source_gpx():
-    from session_scanner import _csv_source
+    from openlap.library.session_scanner import _csv_source
     assert _csv_source(GPX_PATH) == 'GPX'
 
 
 def test_read_csv_start_time_gpx():
-    from session_scanner import _read_csv_start_time
+    from openlap.library.session_scanner import _read_csv_start_time
     dt = _read_csv_start_time(GPX_PATH)
     assert dt is not None
     assert dt.year == 2024

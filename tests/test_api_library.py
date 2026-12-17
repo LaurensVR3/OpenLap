@@ -1,4 +1,4 @@
-"""api_library: the session library the 2.0 Data page shows, and the
+"""api_library: the session library the Data page shows, and the
 per-session settings it edits."""
 import json
 import shutil
@@ -7,18 +7,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
-if 'webview' not in sys.modules:
-    sys.modules['webview'] = MagicMock()
-
-from webview_api import WebviewAPI
+from openlap.api.backend import BackendAPI
 
 
 @pytest.fixture
 def api(tmp_config_dir, monkeypatch):
-    import app_config
+    from openlap import app_config
     monkeypatch.setattr(app_config, 'SCAN_CACHE_FILE', tmp_config_dir / 'scan_cache.json')
     monkeypatch.setattr(app_config, 'FILE_META_CACHE_FILE', tmp_config_dir / 'file_meta_cache.json')
-    a = WebviewAPI()
+    a = BackendAPI()
     a.events = []
     a._push = lambda t, **kw: a.events.append({'type': t, **kw})
     return a
@@ -116,7 +113,7 @@ def test_scan_without_folders_says_so(api):
 
 
 def test_scan_finds_sessions_and_keeps_the_files_own_track_in_the_cache(api, tmp_config_dir, library_dir):
-    import app_config
+    from openlap import app_config
     api.save_config({'racebox_path': str(library_dir)})
     api.rename_track([str(library_dir / 'spa.csv')], 'Spa')
     lib = api.scan_library()

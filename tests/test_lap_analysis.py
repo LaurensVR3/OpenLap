@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from data_model import DataPoint, Lap, Session
+from openlap.telemetry.data_model import DataPoint, Lap, Session
 
 
 def _circle_lap(lap_num, t0, lap_time, slow_at=(), n=600, radius=150.0):
@@ -40,7 +40,7 @@ def _session(times, slow_at=(0.25, 0.7)):
 
 
 def test_auto_sectors_split_every_lap_into_three():
-    from lap_analysis import session_analysis
+    from openlap.telemetry.lap_analysis import session_analysis
     a = session_analysis(_session([60.0, 58.0, 59.0]))
     assert a['sector_source'] == 'auto'
     for row, d in zip(a['laps'], [60.0, 58.0, 59.0]):
@@ -51,7 +51,7 @@ def test_auto_sectors_split_every_lap_into_three():
 
 
 def test_theoretical_best_adds_the_best_of_each_sector():
-    from lap_analysis import session_analysis
+    from openlap.telemetry.lap_analysis import session_analysis
     a = session_analysis(_session([60.0, 58.0, 59.0]))
     assert a['best_sectors'] == [min(r['sectors'][j] for r in a['laps']) for j in range(3)]
     assert a['theoretical_best'] == pytest.approx(sum(a['best_sectors']), abs=1e-3)
@@ -59,7 +59,7 @@ def test_theoretical_best_adds_the_best_of_each_sector():
 
 
 def test_corners_are_found_where_the_car_slows_and_measured_on_every_lap():
-    from lap_analysis import session_analysis
+    from openlap.telemetry.lap_analysis import session_analysis
     a = session_analysis(_session([60.0, 58.0, 59.0]))
     assert len(a['corners']) == 2
     for row in a['laps']:
@@ -67,7 +67,7 @@ def test_corners_are_found_where_the_car_slows_and_measured_on_every_lap():
 
 
 def test_no_gps_means_no_sectors_or_corners_but_no_error():
-    from lap_analysis import session_analysis
+    from openlap.telemetry.lap_analysis import session_analysis
     s = _session([60.0, 58.0])
     for lap in s.laps:
         for p in lap.points:
@@ -80,7 +80,7 @@ def test_no_gps_means_no_sectors_or_corners_but_no_error():
 def test_reference_map_track_stays_on_the_track_at_the_lap_ends():
     """Smoothing used to pad with zeros, pulling the lap's first and last
     points halfway to (0, 0): the ghost dot left the map at the line."""
-    from video_renderer import reference_map_track
+    from openlap.export.video_renderer import reference_map_track
     lap = _session([60.0]).laps[0]
     lap.points[10].lat = lap.points[10].lon = 0.0      # a sample without a fix
     lats, lons = reference_map_track(lap)

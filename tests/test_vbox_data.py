@@ -1,6 +1,6 @@
 import pytest
-from vbox_data import load_vbo, _parse_hhmmss
-from exceptions import MissingHeaderError, NoDataRowsError, CSVParseError
+from openlap.loaders.vbox import load_vbo, _parse_hhmmss
+from openlap.exceptions import MissingHeaderError, NoDataRowsError, CSVParseError
 
 
 def _write_vbo(tmp_path, channel_lines, data_row, unit_lines=None, name='session.vbo'):
@@ -58,7 +58,7 @@ def test_load_vbo_velocity_ms_via_channel_units(tmp_path):
 def test_load_vbo_bare_velocity_defaults_kmh(tmp_path):
     # Bare 'velocity' with no unit tag is treated as knots internally, but
     # 'knots' isn't a selectable display unit, so source_speed_unit falls
-    # back to 'kmh' (a known limitation — see units.py plan notes).
+    # back to 'kmh' (a known limitation — see openlap/units.py plan notes).
     path = _write_vbo(
         tmp_path,
         ['time', 'latitude north', 'longitude east', 'velocity'],

@@ -1,13 +1,13 @@
 {
   "name": "openlap",
   "private": true,
-  "version": "2.0.0-dev",
+  "version": "1.0.0-dev",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && vite build -c vite.export.config.ts",
     "typecheck": "tsc --noEmit",
-    "backend:dev": "python main.py --serve-http",
+    "backend:dev": "python -m openlap --serve-http",
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",

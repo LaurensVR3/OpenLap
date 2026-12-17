@@ -1,7 +1,6 @@
 /**
  * Settings: appearance and units, folders, syncing, export quality, the
  * RaceBox cloud and AIM reader, and about. Every change is saved at once.
- * Ported from the 0.x Settings page (frontend/js/pages/settings.js).
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

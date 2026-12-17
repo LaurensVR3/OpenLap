@@ -15,7 +15,7 @@ def _make_callbacks():
 
 def _run(items, scope='fastest', **kwargs):
     """Call run_export with safe defaults for everything we don't care about."""
-    from export_runner import run_export
+    from openlap.export.export_runner import run_export
     log_cb, progress_cb, done_cb = _make_callbacks()
     run_export(
         items=items,
@@ -74,7 +74,7 @@ class TestItemFieldNames:
             'offset': 99.9,
         }
 
-        # Replicate the resolution logic from export_runner.py exactly
+        # Replicate the resolution logic from openlap/export/export_runner.py exactly
         csv_path = item.get('csv_path') or item.get('csv')
         videos   = item.get('video_paths') or item.get('videos') or []
         offset   = item.get('sync_offset') if item.get('sync_offset') is not None \
@@ -118,7 +118,7 @@ class TestItemFieldNames:
             'sync_offset': 0.0,
             'offset':      99.9,   # legacy field that must be ignored
         }
-        # Replicate the resolution logic from export_runner.py
+        # Replicate the resolution logic from openlap/export/export_runner.py
         offset = item.get('sync_offset') if item.get('sync_offset') is not None \
                  else (item.get('offset') or 0.0)
         assert offset == 0.0  # not 99.9
@@ -137,7 +137,7 @@ class TestScopeValues:
     @pytest.mark.parametrize('scope', VALID_SCOPES)
     def test_known_scope_strings(self, scope):
         """Each JS scope option value corresponds to a branch in export_runner."""
-        import export_runner
+        from openlap.export import export_runner
         import inspect
         src = inspect.getsource(export_runner._jobs_for)
         assert f"scope == '{scope}'" in src or f"scope == \"{scope}\"" in src, \
@@ -145,7 +145,8 @@ class TestScopeValues:
 
     def test_all_laps_not_all(self):
         """JS must send 'all_laps', not 'all' — confirm the Python branch string."""
-        import export_runner, inspect
+        import inspect
+        from openlap.export import export_runner
         src = inspect.getsource(export_runner._jobs_for)
         assert "== 'all_laps'" in src
         assert "== 'all'" not in src  # 'all' was the old broken value
@@ -190,21 +191,23 @@ class TestProgressRange:
 
     def test_ref_mode_session_best_string(self):
         """reference_resolver handles 'session_best'; JS must send that exact string."""
-        import reference_resolver, inspect
+        import inspect
+        from openlap.library import reference_resolver
         src = inspect.getsource(reference_resolver.resolve_reference_lap)
         assert "'session_best'" in src, "resolve_reference_lap must handle 'session_best'"
         assert "'best_in_session'" not in src, "'best_in_session' is the old broken value"
 
     def test_new_ref_modes_exist_in_resolver(self):
         """reference_resolver must handle all new ref_mode values."""
-        import reference_resolver, inspect
+        import inspect
+        from openlap.library import reference_resolver
         src = inspect.getsource(reference_resolver.resolve_reference_lap)
         for mode in ('session_best_so_far', 'personal_best', 'day_best', 'manual'):
             assert f"'{mode}'" in src, f"resolve_reference_lap must handle '{mode}'"
 
     def test_load_any_session_is_module_level(self):
         """load_any_session must be importable from export_runner for use by other modules."""
-        from export_runner import load_any_session
+        from openlap.export.export_runner import load_any_session
         assert callable(load_any_session)
 
 
@@ -221,20 +224,20 @@ class TestLoadAnySessionDispatch:
     """
 
     @pytest.mark.parametrize('is_check,module,load_fn', [
-        ('is_motec_ld',    'motec_data',   'load_ld'),
-        ('is_vbox',        'vbox_data',    'load_vbo'),
-        ('is_gpx',         'gpx_data',     'load_gpx'),
-        ('is_unipro_tsv',  'unipro_data',  'load_tsv'),
-        ('is_unipro_uni',  'unipro_data',  'load_uni'),
-        ('is_aim_csv',     'aim_data',     'load_csv'),
+        ('is_motec_ld',    'openlap.loaders.motec',   'load_ld'),
+        ('is_vbox',        'openlap.loaders.vbox',    'load_vbo'),
+        ('is_gpx',         'openlap.loaders.gpx',     'load_gpx'),
+        ('is_unipro_tsv',  'openlap.loaders.unipro',  'load_tsv'),
+        ('is_unipro_uni',  'openlap.loaders.unipro',  'load_uni'),
+        ('is_aim_csv',     'openlap.loaders.aim',     'load_csv'),
     ])
     def test_dispatches_to_correct_loader(self, is_check, module, load_fn, monkeypatch):
         import importlib
-        from export_runner import load_any_session
+        from openlap.export.export_runner import load_any_session
 
         # Every format's is_X check defaults to False (path doesn't match),
         # except the one under test.
-        for mod_name in ('motec_data', 'vbox_data', 'gpx_data', 'unipro_data', 'aim_data'):
+        for mod_name in ('openlap.loaders.motec', 'openlap.loaders.vbox', 'openlap.loaders.gpx', 'openlap.loaders.unipro', 'openlap.loaders.aim'):
             mod = importlib.import_module(mod_name)
             for fn_name in dir(mod):
                 if fn_name.startswith('is_') and callable(getattr(mod, fn_name)):
@@ -249,17 +252,17 @@ class TestLoadAnySessionDispatch:
 
     def test_falls_back_to_racebox_csv_when_nothing_else_matches(self, monkeypatch):
         import importlib
-        from export_runner import load_any_session
+        from openlap.export.export_runner import load_any_session
 
-        for mod_name in ('motec_data', 'vbox_data', 'gpx_data', 'unipro_data', 'aim_data'):
+        for mod_name in ('openlap.loaders.motec', 'openlap.loaders.vbox', 'openlap.loaders.gpx', 'openlap.loaders.unipro', 'openlap.loaders.aim'):
             mod = importlib.import_module(mod_name)
             for fn_name in dir(mod):
                 if fn_name.startswith('is_') and callable(getattr(mod, fn_name)):
                     monkeypatch.setattr(mod, fn_name, lambda p: False)
 
-        import racebox_data
+        from openlap.loaders import racebox
         sentinel = object()
-        monkeypatch.setattr(racebox_data, 'load_csv', lambda p: sentinel)
+        monkeypatch.setattr(racebox, 'load_csv', lambda p: sentinel)
 
         assert load_any_session('/fake/path') is sentinel
 
@@ -275,7 +278,7 @@ class TestOverlayOnlyWithoutVideo:
     """
 
     def test_overlay_only_proceeds_without_video(self, racebox_car_csv_path):
-        with patch('video_renderer.render_lap') as mock_render:
+        with patch('openlap.export.video_renderer.render_lap') as mock_render:
             log_cb, _, done_cb = _run(
                 items=[{'csv_path': racebox_car_csv_path, 'video_paths': [],
                         'sync_offset': 0.0, 'overlay_only': True}],
@@ -287,7 +290,7 @@ class TestOverlayOnlyWithoutVideo:
         done_cb.assert_called_once()
 
     def test_non_overlay_export_is_skipped_without_video(self, racebox_car_csv_path):
-        with patch('video_renderer.render_lap') as mock_render:
+        with patch('openlap.export.video_renderer.render_lap') as mock_render:
             log_cb, _, done_cb = _run(
                 items=[{'csv_path': racebox_car_csv_path, 'video_paths': [],
                         'sync_offset': 0.0, 'overlay_only': False}],
@@ -309,7 +312,7 @@ class TestMultiClip:
 
     def test_all_clips_reach_render_lap_in_order(self, racebox_car_csv_path):
         clips = ['/v/a.mp4', '/v/b.mp4', '/v/c.mp4']
-        with patch('video_renderer.render_lap') as mock_render:
+        with patch('openlap.export.video_renderer.render_lap') as mock_render:
             _run(items=[{'csv_path': racebox_car_csv_path, 'video_paths': clips,
                          'sync_offset': 0.0}], scope='fastest')
         assert mock_render.call_args.kwargs['video_paths'] == clips
@@ -348,14 +351,14 @@ class TestFailuresAreReported:
         assert ok is False and '1 failed' in msg
 
     def test_render_error_is_a_failure(self, racebox_car_csv_path):
-        with patch('video_renderer.render_lap', side_effect=RuntimeError('mux broke')):
+        with patch('openlap.export.video_renderer.render_lap', side_effect=RuntimeError('mux broke')):
             log_cb, _, done_cb = _run(items=[{'csv_path': racebox_car_csv_path,
                                               'video_paths': ['/v.mp4'], 'sync_offset': 0.0}])
         assert done_cb.call_args[0][0] is False
         assert 'mux broke' in ' '.join(str(c) for c in log_cb.call_args_list)
 
     def test_partial_success_says_how_many(self, racebox_car_csv_path):
-        with patch('video_renderer.render_lap'):
+        with patch('openlap.export.video_renderer.render_lap'):
             _, _, done_cb = _run(items=[
                 {'csv_path': racebox_car_csv_path, 'video_paths': ['/v.mp4'], 'sync_offset': 0.0},
                 {'csv_path': '/nonexistent/b.csv', 'video_paths': ['/v.mp4']},
@@ -364,13 +367,13 @@ class TestFailuresAreReported:
         assert ok is False and '1 of 2 exported' in msg and '1 failed' in msg
 
     def test_success_says_how_many(self, racebox_car_csv_path):
-        with patch('video_renderer.render_lap'):
+        with patch('openlap.export.video_renderer.render_lap'):
             _, _, done_cb = _run(items=[{'csv_path': racebox_car_csv_path,
                                          'video_paths': ['/v.mp4'], 'sync_offset': 0.0}])
         assert done_cb.call_args[0] == (True, 'Done — 1 of 1 exported')
 
     def test_unset_export_folder_fails_up_front(self, racebox_car_csv_path):
-        from export_runner import run_export
+        from openlap.export.export_runner import run_export
         done = MagicMock()
         run_export(items=[{'csv_path': racebox_car_csv_path, 'video_paths': ['/v.mp4']}],
                    scope='fastest', export_path='', encoder='libx264', crf=18,
@@ -391,7 +394,7 @@ class TestSecondaryTelemetryInExport:
         import shutil
         secondary = tmp_path / 'second.csv'
         shutil.copy(racebox_car_csv_path, secondary)
-        with patch('video_renderer.render_lap') as mock_render:
+        with patch('openlap.export.video_renderer.render_lap') as mock_render:
             _run(items=[{'csv_path': racebox_car_csv_path, 'video_paths': ['/v.mp4'],
                          'sync_offset': 0.0}],
                  secondary_source={racebox_car_csv_path: str(secondary)},
@@ -404,8 +407,8 @@ class TestSecondaryTelemetryInExport:
 
 class TestOutputNames:
     def test_lap_label_uses_the_lap_number_whatever_the_scope(self):
-        from data_model import Lap
-        from export_runner import lap_label
+        from openlap.telemetry.data_model import Lap
+        from openlap.export.export_runner import lap_label
         assert lap_label(Lap(lap_num=5, points=[], duration=1)) == 'Lap05'
         assert lap_label(Lap(lap_num=0, points=[], duration=1, is_outlap=True)) == 'Outlap'
         assert lap_label(Lap(lap_num=9, points=[], duration=1, is_inlap=True)) == 'Inlap'
@@ -414,7 +417,7 @@ class TestOutputNames:
         """'This Lap' used to number by list position (counting the outlap)
         and 'All Laps' by timed-lap position, so 'Lap02' meant different
         laps and one export overwrote the other."""
-        with patch('video_renderer.render_lap') as mock_render:
+        with patch('openlap.export.video_renderer.render_lap') as mock_render:
             _run(items=[{'csv_path': racebox_car_csv_path, 'video_paths': ['/v.mp4'],
                          'sync_offset': 0.0, 'lap_idx': 1}], scope='selected_lap')
             selected = os.path.basename(mock_render.call_args.args[1])
@@ -424,7 +427,7 @@ class TestOutputNames:
         assert selected in all_laps
 
     def test_existing_file_is_never_overwritten(self, tmp_path):
-        from export_runner import unique_path
+        from openlap.export.export_runner import unique_path
         target = tmp_path / 'x.mp4'
         assert unique_path(str(target)) == str(target)
         target.write_bytes(b'')
@@ -437,7 +440,7 @@ class TestOutputNames:
 
 class TestRenderLapCallCompatibility:
     """
-    export_runner.py calls video_renderer.render_lap(...) from 7 different
+    openlap/export/export_runner.py calls video_renderer.render_lap(...) from 7 different
     scope branches, each hand-written with its own keyword-argument list.
     render_lap is never called for real anywhere else in this suite (every
     other test mocks it away), so a keyword export_runner passes that
@@ -450,10 +453,10 @@ class TestRenderLapCallCompatibility:
     @pytest.mark.parametrize('scope', ['selected_lap', 'fastest', 'all_laps', 'lap_range', 'full'])
     def test_call_kwargs_are_all_accepted_by_render_lap(self, racebox_car_csv_path, scope):
         import inspect
-        from video_renderer import render_lap as real_render_lap
+        from openlap.export.video_renderer import render_lap as real_render_lap
         accepted = set(inspect.signature(real_render_lap).parameters.keys())
 
-        with patch('video_renderer.render_lap') as mock_render:
+        with patch('openlap.export.video_renderer.render_lap') as mock_render:
             _run(
                 items=[{'csv_path': racebox_car_csv_path, 'video_paths': ['/fake/video.mp4'],
                         'sync_offset': 0.0, 'lap_idx': 0}],
@@ -471,7 +474,7 @@ class TestRenderLapCallCompatibility:
         """is_cancelled must reach render_lap, not just be checked between items —
         otherwise Cancel does nothing until the current render finishes."""
         sentinel = MagicMock(return_value=False)
-        with patch('video_renderer.render_lap') as mock_render:
+        with patch('openlap.export.video_renderer.render_lap') as mock_render:
             _run(
                 items=[{'csv_path': racebox_car_csv_path, 'video_paths': ['/fake/video.mp4'],
                         'sync_offset': 0.0, 'lap_idx': 0}],

@@ -7,11 +7,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-if 'webview' not in sys.modules:
-    sys.modules['webview'] = MagicMock()
-
-from app_config import AppConfig
-from path_relocation import match_moved, relocate_config
+from openlap.app_config import AppConfig
+from openlap.library.path_relocation import match_moved, relocate_config
 
 
 def test_a_unique_file_name_is_followed():
@@ -64,15 +61,15 @@ def test_nothing_moves_while_the_old_file_is_still_there():
 
 def test_a_moved_data_folder_keeps_its_offsets_on_the_next_scan(tmp_config_dir, monkeypatch,
                                                                 racebox_car_csv_path):
-    import app_config
+    from openlap import app_config
     monkeypatch.setattr(app_config, 'SCAN_CACHE_FILE', tmp_config_dir / 'scan_cache.json')
     monkeypatch.setattr(app_config, 'FILE_META_CACHE_FILE', tmp_config_dir / 'meta.json')
     old_dir, new_dir = tmp_config_dir / 'RaceBox Data', tmp_config_dir / 'Moved' / 'RaceBox'
     old_dir.mkdir()
     old_csv = old_dir / 'RaceBox Track Session 1.csv'
     shutil.copy(racebox_car_csv_path, old_csv)
-    from webview_api import WebviewAPI
-    api = WebviewAPI()
+    from openlap.api.backend import BackendAPI
+    api = BackendAPI()
     api._config.offsets[str(old_csv)] = 3.25
     api._config.offset_sources[str(old_csv)] = 'user'
     api._config.session_notes[str(old_csv)] = 'new tyres'
@@ -90,12 +87,12 @@ def test_a_moved_data_folder_keeps_its_offsets_on_the_next_scan(tmp_config_dir, 
 def test_a_moved_video_folder_keeps_an_auto_offset(tmp_config_dir, monkeypatch):
     """The same clips at a new path are not "different video": an auto
     offset must not be cleared, nor a hand-set one flagged for review."""
-    from webview_api import WebviewAPI
-    api = WebviewAPI()
+    from openlap.api.backend import BackendAPI
+    api = BackendAPI()
     csv = '/s.csv'
     api._config.offsets[csv] = 43.6
     api._config.offset_sources[csv] = 'auto'
-    monkeypatch.setattr('app_config.load_scan_cache', lambda: {'sessions': [
+    monkeypatch.setattr('openlap.app_config.load_scan_cache', lambda: {'sessions': [
         {'csv_path': csv, 'video_paths': ['D:/Videos/DJI_0725.MP4', 'D:/Videos/DJI_0726.MP4']}]})
     result = [{'csv_path': csv, 'video_paths': ['E:/Karting/DJI_0725.MP4', 'E:/Karting/DJI_0726.MP4'],
                'video_override': False, 'sync_offset': 43.6, 'sync_source': 'auto'}]

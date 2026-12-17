@@ -1,5 +1,5 @@
 """
-Tests for unipro_data.py's Unipro Analyser .tsv export loader (load_tsv /
+Tests for openlap/loaders/unipro.py's Unipro Analyser .tsv export loader (load_tsv /
 is_unipro_tsv / _select_real_block).
 
 Uses a synthetic .tsv built in-test (not a real user's telemetry) — the
@@ -8,7 +8,7 @@ reproducible without needing a real export.
 """
 import pytest
 
-from unipro_data import is_unipro_tsv, load_tsv, _select_real_block, _FILENAME_STAMP_RE
+from openlap.loaders.unipro import is_unipro_tsv, load_tsv, _select_real_block, _FILENAME_STAMP_RE
 
 
 _HEADER = [
@@ -128,14 +128,14 @@ class TestLoadTsvBasic:
         assert pt.gforce_z == pytest.approx(0.15)
 
     def test_raises_on_missing_required_columns(self, tmp_path):
-        from exceptions import MissingHeaderError
+        from openlap.exceptions import MissingHeaderError
         p = tmp_path / 'session.tsv'
         p.write_text('"Foo"\t"Bar"\n1\t2\n', encoding='utf-8')
         with pytest.raises(MissingHeaderError):
             load_tsv(str(p))
 
     def test_raises_when_no_gps_fixes(self, tmp_path):
-        from exceptions import NoDataRowsError
+        from openlap.exceptions import NoDataRowsError
         rows = [{'Session Time': 0, 'RPM': 9000}]  # never has Latitude+Longitude
         p = tmp_path / 'session.tsv'
         p.write_text(_build_tsv([('2026-07-20', '12:40:56', rows)]), encoding='utf-8')

@@ -3,8 +3,6 @@
  * selected, undo/redo, and saving. Every change is saved at once (debounced)
  * to the backend: to the live overlay, and to its named overlay (preset)
  * when it has one, so a named overlay is simply edited in place.
- *
- * Ported from the 0.x Overlay editor (frontend/js/pages/editor.js).
  */
 import { create } from 'zustand';
 import { api } from '@/backend/api';

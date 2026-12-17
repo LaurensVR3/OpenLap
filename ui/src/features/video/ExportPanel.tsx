@@ -2,8 +2,7 @@
  * Exporting: what of the session on screen to add to the queue (a lap, a
  * range, the fastest, every lap, the whole session; padding; overlay only),
  * the queue itself (from every view), where files go, and the running
- * export's progress and log. Ported from the 0.x editor's export bar and
- * the Export page.
+ * export's progress and log.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';

@@ -1,11 +1,11 @@
-"""host.py: the backend's requests to the app that hosts it (windows,
+"""openlap/server/host.py: the backend's requests to the app that hosts it (windows,
 dialogs), against a fake app on the other end of the channel."""
 import threading
 
 import pytest
 
-import host
-from host import HostError, StdioHost, parse_filters
+from openlap.server import host
+from openlap.server.host import HostError, StdioHost, parse_filters
 
 
 class FakeApp:
@@ -137,13 +137,13 @@ def test_without_a_host():
 
 
 def test_api_push_and_dialogs_go_through_the_host(monkeypatch, tmp_path):
-    import webview_api
+    from openlap.api import backend
     app = FakeApp({'pick_file': {'ok': True, 'result': str(tmp_path / 'clip.mp4')}})
     monkeypatch.setattr(host, '_host', app.host)
-    api = webview_api.WebviewAPI.__new__(webview_api.WebviewAPI)
+    api = backend.BackendAPI.__new__(backend.BackendAPI)
     api._push('scan_status', message='hi')
     assert app.sent[-1] == {'kind': 'event', 'payload': {'type': 'scan_status', 'message': 'hi'}}
     picked = api.open_file_dialog(['Video Files (*.mp4)'], '')
     assert picked.endswith('clip.mp4')
-    from api_common import _is_known_video_path
+    from openlap.api.common import _is_known_video_path
     assert _is_known_video_path(picked)       # the server may now serve it

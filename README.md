@@ -276,13 +276,11 @@ Works on Windows, macOS, and Linux.
 pip install -e .
 ```
 
-On macOS the Cocoa backend is already pulled in via PyObjC when pywebview is installed, so no extra step is needed. If you see errors about `AppKit` or `WebKit`, make sure pywebview itself was installed successfully.
-
 RaceBox cloud download needs nothing extra: it logs in to racebox.pro in a window of the app itself.
 
 **Run**
 
-OpenLap 2.0 is a [Tauri](https://tauri.app) app: the Python backend above plus a React UI. It needs Node 22+ and Rust (and on Windows the MSVC build tools; see [Tauri's prerequisites](https://tauri.app/start/prerequisites/)).
+OpenLap is a [Tauri](https://tauri.app) app: the Python backend (`openlap/`) plus a React UI (`ui/`). It needs Node 22+ and Rust (and on Windows the MSVC build tools; see [Tauri's prerequisites](https://tauri.app/start/prerequisites/)).
 
 ```bash
 npm install
@@ -308,23 +306,23 @@ Configuration is stored at `~/.openlap/config.json`.
 ```bash
 pip install -e ".[package]"
 npm ci
-python scripts/build_app.py                                  # -> dist/OpenLap-2/
-python scripts/smoke_test_build.py -- dist/OpenLap-2/OpenLap.exe
+python scripts/build_app.py                                  # -> dist/app/
+python scripts/smoke_test_build.py -- dist/app/OpenLap.exe
 ```
 
-`build_app.py` builds the Python backend with PyInstaller (`OpenLap.spec` with `OPENLAP_BUILD=backend`), then the Tauri app, and puts them together: `OpenLap.exe` and `resources/backend/`. `ffmpeg.exe` and `ffprobe.exe` are bundled from next to `OpenLap.spec` or from `PATH`.
+`build_app.py` builds the Python backend with PyInstaller (`bundle/openlap-backend.spec`), then the Tauri app, and puts them together: `OpenLap.exe` and `resources/backend/`. `ffmpeg.exe` and `ffprobe.exe` are bundled from the repository root or from `PATH`.
 
 To also build the installer (requires [Inno Setup](https://jrsoftware.org/isinfo.php)):
 
 ```bash
-iscc /DMyAppVersion=2.0.0 /DSourceDir=..\dist\OpenLap-2 /DTauri installer\OpenLap.iss
+iscc /DMyAppVersion=1.0.0 bundle\windows-installer.iss
 ```
 
-The installer is output to `installer/Output/OpenLap-Setup-2.0.0.exe`.
+The installer is output to `dist/installer/OpenLap-Setup-1.0.0.exe`.
 
 ### macOS
 
-The 2.0 app is not packaged for macOS yet (`build_app.py` lays out the Windows and Linux folder, not an `.app` bundle). From source, `npm run tauri dev` works as on Windows.
+The app is not packaged for macOS yet (`build_app.py` lays out the Windows and Linux folder, not an `.app` bundle). From source, `npm run tauri dev` works as on Windows.
 
 ---
 

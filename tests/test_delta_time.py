@@ -1,4 +1,4 @@
-"""Tests for delta_time.py — compute_lap_profile and make_delta_fn."""
+"""Tests for openlap/telemetry/delta_time.py — compute_lap_profile and make_delta_fn."""
 import sys
 import math
 from pathlib import Path
@@ -8,8 +8,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from racebox_data import DataPoint, Lap
-from delta_time import compute_lap_profile, make_delta_fn, _haversine_m
+from openlap.loaders.racebox import DataPoint, Lap
+from openlap.telemetry.delta_time import compute_lap_profile, make_delta_fn, _haversine_m
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -200,12 +200,12 @@ def test_fallback_negative_when_faster():
 # ── gauge_channels integration ────────────────────────────────────────────────
 
 def test_delta_time_in_gauge_channels():
-    from gauge_channels import GAUGE_CHANNELS
+    from openlap.export.gauge_channels import GAUGE_CHANNELS
     assert 'delta_time' in GAUGE_CHANNELS
 
 
 def test_delta_time_channel_metadata():
-    from gauge_channels import GAUGE_CHANNELS
+    from openlap.export.gauge_channels import GAUGE_CHANNELS
     ch = GAUGE_CHANNELS['delta_time']
     assert ch['hist_key'] == 'delta_time'
     assert ch['symmetric'] is True
@@ -214,7 +214,7 @@ def test_delta_time_channel_metadata():
 
 
 def test_gauge_data_delta_time():
-    from gauge_channels import gauge_data
+    from openlap.export.gauge_channels import gauge_data
     history = [{'delta_time': v} for v in [-1.0, -0.5, 0.2, 0.8]]
     result = gauge_data('delta_time', history)
     assert result['value'] == pytest.approx(0.8)
@@ -223,7 +223,7 @@ def test_gauge_data_delta_time():
 
 
 def test_gauge_data_delta_time_empty_history():
-    from gauge_channels import gauge_data
+    from openlap.export.gauge_channels import gauge_data
     result = gauge_data('delta_time', [])
     assert isinstance(result['value'], float)
 
@@ -233,7 +233,7 @@ def test_gauge_data_delta_time_empty_history():
 def test_gauge_delta_in_styles_list():
     # Delta is a 'single'-bucket gauge type — selectable for any channel,
     # not just delta_time (see gauge_channels.GAUGE_TYPES).
-    from gauge_channels import GAUGE_TYPES
+    from openlap.export.gauge_channels import GAUGE_TYPES
     assert GAUGE_TYPES['Delta']['bucket'] == 'single'
 
 
@@ -243,8 +243,8 @@ def test_reference_carries_the_loggers_own_channels():
     """Water temperature, throttle, ... recorded on the reference lap are
     compared too (export gauges and the Analysis traces), not only speed,
     G, lean, rpm, exhaust temperature, altitude and gear."""
-    from video_renderer import RenderJob, _setup_delta_time, delta_and_reference_at
-    from data_model import Session
+    from openlap.export.video_renderer import RenderJob, _setup_delta_time, delta_and_reference_at
+    from openlap.telemetry.data_model import Session
     ref = _straight_lap(n=10, duration=60.0)
     for i, p in enumerate(ref.points):
         p.extra = {'water_temp': 50.0 + i, 'throttle': 'n/a' if i == 3 else 10.0 * i}
@@ -261,7 +261,7 @@ def test_reference_carries_the_loggers_own_channels():
 
 
 def test_gauges_show_the_reference_value_of_a_logger_channel():
-    from gauge_channels import build_multi_data
+    from openlap.export.gauge_channels import build_multi_data
     hist = [{'t': 0.0, 'water_temp': 60.0}, {'t': 0.1, 'water_temp': 61.0}]
     ref = [{'t': 0.0, 'water_temp': 58.0}, {'t': 0.0, 'water_temp': 59.0}]
     d = build_multi_data(['water_temp'], hist, ref)

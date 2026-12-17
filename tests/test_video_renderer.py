@@ -22,7 +22,7 @@ class TestBuildSessionMeta:
         return sess
 
     def test_basic_fields(self):
-        from video_renderer import _build_session_meta
+        from openlap.export.video_renderer import _build_session_meta
         sess = self._make_session()
         meta = _build_session_meta(sess)
         assert meta['info_track']   == 'Spa-Francorchamps'
@@ -33,7 +33,7 @@ class TestBuildSessionMeta:
         """Shown in local time, as the editor preview shows it — burning UTC
         into the video put the clock hours off from the preview."""
         from datetime import datetime, timezone
-        from video_renderer import _build_session_meta
+        from openlap.export.video_renderer import _build_session_meta
         sess = self._make_session(date_utc='2024-06-15T10:30:00Z')
         meta = _build_session_meta(sess)
         local = datetime(2024, 6, 15, 10, 30, tzinfo=timezone.utc).astimezone()
@@ -41,19 +41,19 @@ class TestBuildSessionMeta:
         assert meta['info_time'] == local.strftime('%H:%M')
 
     def test_info_overrides_applied(self):
-        from video_renderer import _build_session_meta
+        from openlap.export.video_renderer import _build_session_meta
         sess = self._make_session(track='Old Track')
         meta = _build_session_meta(sess, info_overrides={'info_track': 'New Track'})
         assert meta['info_track'] == 'New Track'
 
     def test_empty_override_not_applied(self):
-        from video_renderer import _build_session_meta
+        from openlap.export.video_renderer import _build_session_meta
         sess = self._make_session(track='Real Track')
         meta = _build_session_meta(sess, info_overrides={'info_track': ''})
         assert meta['info_track'] == 'Real Track'
 
     def test_missing_date_utc(self):
-        from video_renderer import _build_session_meta
+        from openlap.export.video_renderer import _build_session_meta
         from unittest.mock import MagicMock
         sess = MagicMock()
         sess.date_utc     = None
@@ -87,7 +87,7 @@ class TestBuildMapData:
         return job
 
     def test_show_map_false_returns_empty(self):
-        from video_renderer import _build_map_data
+        from openlap.export.video_renderer import _build_map_data
         from unittest.mock import MagicMock
         job  = self._make_job([self._make_point(50.4, 5.9)])
         sess = MagicMock()
@@ -96,7 +96,7 @@ class TestBuildMapData:
         assert lats == [] and lons == [] and arr is None
 
     def test_no_points_returns_none_array(self):
-        from video_renderer import _build_map_data
+        from openlap.export.video_renderer import _build_map_data
         from unittest.mock import MagicMock
         job  = self._make_job([])
         sess = MagicMock()
@@ -106,7 +106,7 @@ class TestBuildMapData:
 
     def test_gps_points_produce_numpy_array(self):
         import numpy as np
-        from video_renderer import _build_map_data
+        from openlap.export.video_renderer import _build_map_data
         from unittest.mock import MagicMock
         pts = [self._make_point(50.4 + i * 0.001, 5.9 + i * 0.001) for i in range(10)]
         job  = self._make_job(pts)
@@ -121,7 +121,7 @@ class TestBuildMapData:
 # ── _N_SECTORS constant ────────────────────────────────────────────────────────
 
 def test_n_sectors_constant():
-    from video_renderer import _N_SECTORS
+    from openlap.export.video_renderer import _N_SECTORS
     assert isinstance(_N_SECTORS, int)
     assert _N_SECTORS > 0
 
@@ -135,7 +135,7 @@ class TestSyncOffsetFrameRange:
     """
 
     def _calc(self, sync_offset, gpx_start, gpx_end, fps, total_frames, padding=5.0):
-        from video_renderer import frame_window
+        from openlap.export.video_renderer import frame_window
 
         class _Job:
             pass
@@ -197,7 +197,8 @@ class TestOverlayOnlyVirtualDuration:
 
     def test_source_has_no_fixed_duration_floor(self):
         """Guard against reintroducing a hardcoded minimum virtual duration."""
-        import video_renderer, inspect
+        import inspect
+        from openlap.export import video_renderer
         src = inspect.getsource(video_renderer)
         assert 'max(3600' not in src
 
@@ -229,7 +230,7 @@ class TestConcatVideosProgress:
         return proc
 
     def test_reports_progress_from_ffmpeg_out_time(self, tmp_path, monkeypatch):
-        import video_renderer as vr
+        from openlap.export import video_renderer as vr
 
         monkeypatch.setattr(vr, '_probe_duration_s', lambda p: 10.0)
         lines = [
@@ -253,7 +254,7 @@ class TestConcatVideosProgress:
     def test_no_progress_cb_uses_plain_run(self, tmp_path, monkeypatch):
         """Without progress_cb, falls back to the original one-shot _run path
         (no -progress plumbing, no probing input durations)."""
-        import video_renderer as vr
+        from openlap.export import video_renderer as vr
         from unittest.mock import MagicMock
 
         probed = []
@@ -268,8 +269,8 @@ class TestConcatVideosProgress:
         assert probed == []   # duration probing only happens when progress_cb is given
 
     def test_stalled_join_is_killed_and_raises(self, tmp_path, monkeypatch):
-        import video_renderer as vr
-        from exceptions import VideoConcatError
+        from openlap.export import video_renderer as vr
+        from openlap.exceptions import VideoConcatError
 
         monkeypatch.setattr(vr, '_probe_duration_s', lambda p: 100.0)
         # No progress lines at all — poll() keeps returning None (still
@@ -303,22 +304,22 @@ class TestQualityArgs:
     """
 
     def test_libx264_uses_crf(self):
-        from video_renderer import quality_args
+        from openlap.export.video_renderer import quality_args
         assert quality_args('libx264', 18) == ['-crf', '18']
 
     def test_nvenc_uses_cq(self):
-        from video_renderer import quality_args
+        from openlap.export.video_renderer import quality_args
         assert quality_args('h264_nvenc', 20) == ['-rc', 'vbr', '-cq', '20', '-b:v', '0']
 
     def test_videotoolbox_uses_qv_not_qp(self):
-        from video_renderer import quality_args
+        from openlap.export.video_renderer import quality_args
         args = quality_args('h264_videotoolbox', 18)
         assert '-qp' not in args
         assert args[0] == '-q:v'
 
     def test_videotoolbox_scale_is_inverted(self):
         """Higher CRF means worse quality; higher -q:v means better."""
-        from video_renderer import quality_args
+        from openlap.export.video_renderer import quality_args
         best  = int(quality_args('h264_videotoolbox', 12)[1])
         worst = int(quality_args('h264_videotoolbox', 32)[1])
         assert best > worst
@@ -330,24 +331,24 @@ class TestQualityArgs:
         equivalent libx264 encode. If the mapping is reworked, re-measure
         rather than just updating these numbers.
         """
-        from video_renderer import quality_args
+        from openlap.export.video_renderer import quality_args
         assert quality_args('h264_videotoolbox', 12) == ['-q:v', '76']
         assert quality_args('h264_videotoolbox', 18) == ['-q:v', '65']
 
     def test_videotoolbox_clamped_to_valid_range(self):
         """-q:v outside 1-100 is rejected by ffmpeg; CRF is not hard-bounded."""
-        from video_renderer import quality_args
+        from openlap.export.video_renderer import quality_args
         assert quality_args('h264_videotoolbox', 0)[1]   == '100'
         assert quality_args('h264_videotoolbox', 51)[1]  == '1'
         assert quality_args('h264_videotoolbox', 99)[1]  == '1'
         assert quality_args('h264_videotoolbox', -10)[1] == '100'
 
     def test_hevc_videotoolbox_also_covered(self):
-        from video_renderer import quality_args
+        from openlap.export.video_renderer import quality_args
         assert quality_args('hevc_videotoolbox', 18) == ['-q:v', '65']
 
     def test_other_encoders_unchanged(self):
         """AMF/QSV/libx265 honour -qp — this fix must not alter them."""
-        from video_renderer import quality_args
+        from openlap.export.video_renderer import quality_args
         for enc in ('libx265', 'h264_amf', 'h264_qsv', 'hevc_nvenc'):
             assert quality_args(enc, 22) == ['-qp', '22']

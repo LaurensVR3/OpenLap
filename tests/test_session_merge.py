@@ -1,5 +1,5 @@
 """
-Tests for session_merge.py — combining two telemetry Sessions into one.
+Tests for openlap/telemetry/session_merge.py — combining two telemetry Sessions into one.
 
 Primary's own data (fixed fields, its own extras, lap structure) is never
 overwritten; every channel the secondary session has is injected as an
@@ -10,8 +10,8 @@ files needed.
 """
 import pytest
 
-from data_model import DataPoint, Lap, Session
-from session_merge import QUALIFIABLE_FIELDS, merge_sessions
+from openlap.telemetry.data_model import DataPoint, Lap, Session
+from openlap.telemetry.session_merge import QUALIFIABLE_FIELDS, merge_sessions
 
 
 def _pt(elapsed, **overrides):

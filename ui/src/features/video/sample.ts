@@ -1,8 +1,7 @@
 /**
  * What a gauge shows in the editor while there is no telemetry to show:
  * plausible sample values, so a layout can be designed before any session
- * is loaded (or while the video is outside a lap). Ported from the 0.x
- * editor's dummyData.
+ * is loaded (or while the video is outside a lap).
  */
 import type { ChannelInfo, GaugeConfig } from '@/backend/types';
 import { LiveData } from '@/engine/live_data.js';

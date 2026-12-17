@@ -19,11 +19,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-if 'webview' not in sys.modules:
-    sys.modules['webview'] = MagicMock()
-
-import utils
-from exceptions import FFmpegNotFoundError
+from openlap import utils
+from openlap.exceptions import FFmpegNotFoundError
 
 
 # ── Locating the binaries ─────────────────────────────────────────────────────
@@ -72,16 +69,16 @@ class TestToolPath:
         import pathlib
         root = pathlib.Path(__file__).resolve().parent.parent
         offenders = []
-        for name in ('video_renderer.py', 'auto_sync.py', 'session_scanner.py',
-                     'webview_api.py', 'api_common.py', 'api_sessions.py', 'api_laps.py',
-                     'api_sync.py', 'api_racebox.py', 'api_system.py'):
-            for i, line in enumerate((root / name).read_text(encoding='utf-8').splitlines(), 1):
+        for path in sorted((root / 'openlap').rglob('*.py')):
+            if path.name in ('utils.py', 'self_test.py'):   # the resolver; the bundled-copy check
+                continue
+            for i, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
                 if line.lstrip().startswith('#'):
                     continue
                 for lit in ("'ffmpeg'", '"ffmpeg"', "'ffprobe'", '"ffprobe"'):
                     # tool_path('ffmpeg') is the resolver itself, not a call site
                     if lit in line and 'tool_path' not in line:
-                        offenders.append(f'{name}:{i}: {line.strip()}')
+                        offenders.append(f'{path.relative_to(root)}:{i}: {line.strip()}')
         assert not offenders, 'hardcoded FFmpeg binary names:\n' + '\n'.join(offenders)
 
 
@@ -108,7 +105,7 @@ class TestMissingBinaryIsNamedClearly:
     def test_it_is_a_domain_error_not_a_bare_oserror(self):
         """export_runner prints str(e) straight to the log; an OSError there
         reads like a problem with the user's own files."""
-        from exceptions import OpenLapError
+        from openlap.exceptions import OpenLapError
         assert issubclass(FFmpegNotFoundError, OpenLapError)
 
 
@@ -124,22 +121,22 @@ def _fake_run(handler):
 
 @pytest.fixture
 def api(tmp_config_dir):
-    from webview_api import WebviewAPI
-    return WebviewAPI()
+    from openlap.api.backend import BackendAPI
+    return BackendAPI()
 
 
 class TestCheckEncodersReportsRealFailures:
     def test_broken_ffmpeg_is_an_error_not_version_unknown(self, api):
         """The exact shape of the issue #20 screenshot: a cheerful
         'FFmpeg unknown.' with every encoder greyed out."""
-        with patch('utils._run', _fake_run(lambda a: (1, '', ''))):
+        with patch('openlap.utils._run', _fake_run(lambda a: (1, '', ''))):
             result = api.check_encoders()
         assert result.get('version') != 'unknown'
         assert 'error' in result
         assert 'exited with code 1' in result['error']
 
     def test_a_binary_that_is_not_ffmpeg_is_called_out(self, api):
-        with patch('utils._run', _fake_run(lambda a: (0, 'not ffmpeg at all\n', ''))):
+        with patch('openlap.utils._run', _fake_run(lambda a: (0, 'not ffmpeg at all\n', ''))):
             result = api.check_encoders()
         assert 'error' in result
         assert 'not FFmpeg' in result['error']
@@ -147,7 +144,7 @@ class TestCheckEncodersReportsRealFailures:
     def test_missing_ffmpeg_surfaces_the_install_hint(self, api):
         def boom(cmd, **kwargs):
             raise FFmpegNotFoundError('Could not run ffmpeg: nope. Install FFmpeg ... PATH')
-        with patch('utils._run', boom):
+        with patch('openlap.utils._run', boom):
             result = api.check_encoders()
         assert 'PATH' in result['error']
 
@@ -158,7 +155,7 @@ class TestCheckEncodersReportsRealFailures:
             if '-encoders' in args:
                 return 0, ' V....D libx264   H.264\n', ''
             return 0, '', ''
-        with patch('utils._run', _fake_run(handler)):
+        with patch('openlap.utils._run', _fake_run(handler)):
             result = api.check_encoders()
         assert result['version'] == '7.1'
         assert result['ffmpeg_path']
@@ -181,14 +178,14 @@ class TestEncoderProbeDegradesGracefully:
         return 0, '', ''
 
     def test_encoders_in_the_build_are_still_reported_available(self, api):
-        with patch('utils._run', _fake_run(self._handler_without_lavfi)):
+        with patch('openlap.utils._run', _fake_run(self._handler_without_lavfi)):
             result = api.check_encoders()
         by_name = {e['name']: e for e in result['encoders']}
         assert by_name['libx264']['available'] is True
         assert 'not verified' in by_name['libx264']['detail']
 
     def test_encoders_absent_from_the_build_are_still_unavailable(self, api):
-        with patch('utils._run', _fake_run(self._handler_without_lavfi)):
+        with patch('openlap.utils._run', _fake_run(self._handler_without_lavfi)):
             result = api.check_encoders()
         by_name = {e['name']: e for e in result['encoders']}
         assert by_name['h264_nvenc']['available'] is False
@@ -205,7 +202,7 @@ class TestEncoderProbeDegradesGracefully:
             if 'h264_nvenc' in args:
                 return 1, '', 'Cannot load nvcuda.dll\n'
             return 0, '', ''
-        with patch('utils._run', _fake_run(handler)):
+        with patch('openlap.utils._run', _fake_run(handler)):
             result = api.check_encoders()
         by_name = {e['name']: e for e in result['encoders']}
         assert by_name['libx264']['available'] is True
@@ -218,6 +215,6 @@ class TestCheckEncodersUsesTheNoConsoleWrapper:
         """Bare subprocess.run flashes console windows on Windows, which the
         rest of the codebase avoids via utils._run."""
         import pathlib
-        src = (pathlib.Path(__file__).resolve().parent.parent / 'api_system.py').read_text(encoding='utf-8')
+        src = (pathlib.Path(__file__).resolve().parent.parent / 'openlap/api/system.py').read_text(encoding='utf-8')
         body = src[src.index('def check_encoders'):src.index('# ── About')]
         assert 'subprocess.run' not in body

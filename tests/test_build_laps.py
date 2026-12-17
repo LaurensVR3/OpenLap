@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from data_model import DataPoint, build_laps
+from openlap.telemetry.data_model import DataPoint, build_laps
 
 _T = datetime(2024, 1, 1, tzinfo=timezone.utc)
 
@@ -97,7 +97,7 @@ def _track_pts(laps=5, lap_s=30.0, hz=10, radius_m=80.0, straight=False):
 
 
 def test_laps_found_from_a_circuit_track_are_the_lap_period():
-    from data_model import laps_from_track
+    from openlap.telemetry.data_model import laps_from_track
     laps = laps_from_track(_track_pts(laps=5, lap_s=30.0))
     full = [l for l in laps if not l.is_outlap and not l.is_inlap]
     assert len(full) >= 3
@@ -105,14 +105,14 @@ def test_laps_found_from_a_circuit_track_are_the_lap_period():
 
 
 def test_a_point_to_point_track_has_no_laps():
-    from data_model import laps_from_track
+    from openlap.telemetry.data_model import laps_from_track
     assert laps_from_track(_track_pts(laps=1, lap_s=120.0, straight=True)) is None
 
 
 def test_crossings_are_timed_between_samples():
     """At 10 Hz a crossing lands between samples; its time is interpolated,
     so laps are not quantised to the 0.1 s sample grid."""
-    import lap_detection as ld
+    from openlap.telemetry import lap_detection as ld
     pts = _track_pts(laps=4, lap_s=30.03, hz=10)
     line = ld.auto_finish_line(pts)
     cr = ld.crossings(pts, line)

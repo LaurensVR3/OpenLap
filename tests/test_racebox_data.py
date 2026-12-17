@@ -1,6 +1,6 @@
 import pytest
-from racebox_data import _detect_bike, load_csv, Lap, DataPoint
-from exceptions import MissingHeaderError, NoDataRowsError
+from openlap.loaders.racebox import _detect_bike, load_csv, Lap, DataPoint
+from openlap.exceptions import MissingHeaderError, NoDataRowsError
 
 
 # ── _detect_bike ───────────────────────────────────────────────────────────────

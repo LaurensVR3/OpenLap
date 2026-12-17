@@ -1,4 +1,4 @@
-/** Canvas stand-ins for the engine tests (from frontend/tests/helpers.js). */
+/** Canvas stand-ins for the engine tests. */
 
 /**
  * Minimal CanvasRenderingContext2D stand-in for testing font-fit logic.

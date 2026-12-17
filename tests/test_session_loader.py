@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from session_loader import SessionCache, load_merged
+from openlap.telemetry.session_loader import SessionCache, load_merged
 
 
 def _counting_loader(result=None, delay=0.0):
@@ -46,7 +46,7 @@ def test_changed_secondary_offset_is_a_miss(tmp_path, monkeypatch):
     f, g = tmp_path / 'p.csv', tmp_path / 's.csv'
     f.write_text('x')
     g.write_text('y')
-    monkeypatch.setattr('session_merge.merge_sessions', lambda p, s, o: ('merged', o))
+    monkeypatch.setattr('openlap.telemetry.session_merge.merge_sessions', lambda p, s, o: ('merged', o))
     load, _ = _counting_loader()
     cache = SessionCache()
     assert cache.get(str(f), str(g), 1.0, loader=load) == ('merged', 1.0)

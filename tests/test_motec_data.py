@@ -1,5 +1,5 @@
 """
-Tests for motec_data.py — MoTeC .ld binary file parser.
+Tests for openlap/loaders/motec.py — MoTeC .ld binary file parser.
 
 All tests that require a real .ld file are marked with
 @pytest.mark.skipif so they are skipped when the file is absent
@@ -9,8 +9,8 @@ import os
 import struct
 import pytest
 
-import motec_data
-from motec_data import (
+from openlap.loaders import motec
+from openlap.loaders.motec import (
     _cstr, _parse_channels, _find_channel, _classify_speed_unit,
     _build_abs_time, _interp, is_motec_ld,
 )
@@ -149,31 +149,31 @@ def test_is_motec_ld_real_file():
 
 @_skip_no_file
 def test_load_ld_source():
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     assert s.source == 'MoTeC'
 
 
 @_skip_no_file
 def test_load_ld_track():
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     assert s.track == 'Spa'
 
 
 @_skip_no_file
 def test_load_ld_date():
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     assert s.date_utc == '2023-06-18T10:11:40Z'
 
 
 @_skip_no_file
 def test_load_ld_has_laps():
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     assert len(s.laps) > 0
 
 
 @_skip_no_file
 def test_load_ld_timed_laps_have_reasonable_duration():
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     for lap in s.timed_laps:
         # All timed Spa GT3 laps should be between 2:00 and 3:00
         assert 120.0 < lap.duration < 180.0, (
@@ -183,20 +183,20 @@ def test_load_ld_timed_laps_have_reasonable_duration():
 
 @_skip_no_file
 def test_load_ld_best_lap_in_range():
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     # Spa GT3 best lap should be around 2:15–2:25
     assert 130.0 < s.best_lap_time < 145.0
 
 
 @_skip_no_file
 def test_load_ld_has_points():
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     assert len(s.all_points) > 1000
 
 
 @_skip_no_file
 def test_load_ld_last_lap_has_speed():
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     # The last timed lap (lap 18) should have speed data from the circular buffer
     last = s.laps[-2]  # second-to-last (last is partial outlap)
     pts_with_speed = [p for p in last.points if p.speed > 0]
@@ -205,7 +205,7 @@ def test_load_ld_last_lap_has_speed():
 
 @_skip_no_file
 def test_load_ld_speed_in_kmh():
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     all_speeds = [p.speed for p in s.all_points if p.speed > 0]
     assert max(all_speeds) > 100, 'Expected speeds > 100 km/h (was m/s if failed)'
     assert max(all_speeds) < 400, 'Speed unreasonably high (unit error?)'
@@ -213,7 +213,7 @@ def test_load_ld_speed_in_kmh():
 
 @_skip_no_file
 def test_load_ld_g_forces_reasonable():
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     pts = [p for p in s.all_points if abs(p.gforce_y) > 0]
     if pts:
         assert max(abs(p.gforce_y) for p in pts) < 5.0, 'Lateral G > 5 G seems wrong'
@@ -222,13 +222,13 @@ def test_load_ld_g_forces_reasonable():
 
 @_skip_no_file
 def test_load_ld_outlap_is_first():
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     assert s.laps[0].is_outlap is True
 
 
 @_skip_no_file
 def test_load_ld_elapsed_monotonic():
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     pts = s.all_points
     for i in range(1, len(pts)):
         assert pts[i].elapsed >= pts[i - 1].elapsed - 1e-6, (
@@ -253,25 +253,25 @@ _skip_no_hw_file = pytest.mark.skipif(
 
 @_skip_no_hw_file
 def test_load_ld_hardware_source():
-    s = motec_data.load_ld(_HW_LD_PATH)
+    s = motec.load_ld(_HW_LD_PATH)
     assert s.source == 'MoTeC'
 
 
 @_skip_no_hw_file
 def test_load_ld_hardware_has_points():
-    s = motec_data.load_ld(_HW_LD_PATH)
+    s = motec.load_ld(_HW_LD_PATH)
     assert len(s.all_points) > 1000
 
 
 @_skip_no_hw_file
 def test_load_ld_hardware_has_laps():
-    s = motec_data.load_ld(_HW_LD_PATH)
+    s = motec.load_ld(_HW_LD_PATH)
     assert len(s.laps) > 0
 
 
 @_skip_no_hw_file
 def test_load_ld_hardware_elapsed_monotonic():
-    s = motec_data.load_ld(_HW_LD_PATH)
+    s = motec.load_ld(_HW_LD_PATH)
     pts = s.all_points
     for i in range(1, len(pts)):
         assert pts[i].elapsed >= pts[i - 1].elapsed - 1e-6, (
@@ -284,7 +284,7 @@ def test_load_ld_hardware_speed_in_kmh():
     # 'Vehicle Speed' is untagged in this file; the hardware path must default
     # to km/h (not the sim path's m/s default) — verified against this file's
     # full sample distribution during planning (median/p90/p99, not just max).
-    s = motec_data.load_ld(_HW_LD_PATH)
+    s = motec.load_ld(_HW_LD_PATH)
     assert s.source_speed_unit == 'kmh'
     speeds = [p.speed for p in s.all_points]
     assert 100.0 < max(speeds) < 150.0, 'FSAE top speed should be well under 150 km/h'
@@ -292,7 +292,7 @@ def test_load_ld_hardware_speed_in_kmh():
 
 @_skip_no_hw_file
 def test_load_ld_hardware_rpm_reasonable():
-    s = motec_data.load_ld(_HW_LD_PATH)
+    s = motec.load_ld(_HW_LD_PATH)
     rpms = [p.rpm for p in s.all_points]
     assert 8000.0 < max(rpms) < 15000.0
 
@@ -300,7 +300,7 @@ def test_load_ld_hardware_rpm_reasonable():
 @_skip_no_hw_file
 def test_load_ld_hardware_gear_populated():
     # dtype=2 (int16) channel — exercises the generalized sample reader.
-    s = motec_data.load_ld(_HW_LD_PATH)
+    s = motec.load_ld(_HW_LD_PATH)
     gears = {p.gear for p in s.all_points}
     assert len(gears) > 1, 'expected more than one distinct gear value'
 
@@ -308,7 +308,7 @@ def test_load_ld_hardware_gear_populated():
 @_skip_no_hw_file
 def test_load_ld_hardware_lap_duration_matches_ldx():
     # The .ldx sidecar records "Fastest Time: 11:23.940" for this single-lap file.
-    s = motec_data.load_ld(_HW_LD_PATH)
+    s = motec.load_ld(_HW_LD_PATH)
     assert len(s.laps) == 1
 
 
@@ -316,7 +316,7 @@ def test_load_ld_hardware_lap_duration_matches_ldx():
 def test_load_ld_hardware_extra_channels_populated():
     # 'Coolant Temperature' isn't one of the fixed DataPoint fields — it
     # should surface via the generic extra bag instead.
-    s = motec_data.load_ld(_HW_LD_PATH)
+    s = motec.load_ld(_HW_LD_PATH)
     assert 'Coolant Temperature' in s.extra_channel_meta
     assert s.extra_channel_meta['Coolant Temperature']['label'] == 'Coolant Temperature'
     vals = [p.extra.get('Coolant Temperature') for p in s.all_points[:100]]
@@ -327,7 +327,7 @@ def test_load_ld_hardware_extra_channels_populated():
 def test_load_ld_hardware_extra_channels_exclude_fixed_fields():
     # Channels already mapped to a fixed DataPoint field (e.g. 'Gear',
     # 'Vehicle Speed') must not also show up as extras.
-    s = motec_data.load_ld(_HW_LD_PATH)
+    s = motec.load_ld(_HW_LD_PATH)
     assert 'Gear' not in s.extra_channel_meta
     assert 'Vehicle Speed' not in s.extra_channel_meta
 
@@ -337,7 +337,7 @@ def test_load_ld_hardware_extra_channel_interpolation_offset():
     # Regression guard for the numpy-vectorised extras path: values at
     # different points should actually differ (not all defaulted to the
     # same value), confirming per-sample interpolation really ran.
-    s = motec_data.load_ld(_HW_LD_PATH)
+    s = motec.load_ld(_HW_LD_PATH)
     vals = {p.extra.get('Coolant Temperature') for p in s.all_points[::5000]}
     assert len(vals) > 1
 
@@ -345,7 +345,7 @@ def test_load_ld_hardware_extra_channel_interpolation_offset():
 @_skip_no_file
 def test_load_ld_sim_extra_channels_populated():
     # ACC sim path also captures leftover channels (e.g. 'STEERANGLE').
-    s = motec_data.load_ld(_LD_PATH)
+    s = motec.load_ld(_LD_PATH)
     assert len(s.extra_channel_meta) > 0
     for name in s.extra_channel_meta:
         assert name not in ('SPEED', 'G_LAT', 'G_LON', 'RPMS', 'TIME')

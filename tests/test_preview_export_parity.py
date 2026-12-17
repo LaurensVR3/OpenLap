@@ -1,6 +1,6 @@
 """The editor preview and the Telemetry player (ui/src/engine: what each
 gauge shows in live_data.js, the type list in gauge_types.ts) and the
-export (gauge_channels.py) must
+export (openlap/export/gauge_channels.py) must
 show the same thing. They are separate code, and
 the preview's copy had drifted: a different history span, different ranges
 for altitude and lap time, and no delta channel at all. These tests read the
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from gauge_channels import GAUGE_CHANNELS, HISTORY_POINTS, HISTORY_WINDOW_S
+from openlap.export.gauge_channels import GAUGE_CHANNELS, HISTORY_POINTS, HISTORY_WINDOW_S
 
 _ROOT = Path(__file__).resolve().parent.parent
 _JS = _ROOT / 'ui' / 'src' / 'engine'
@@ -18,8 +18,6 @@ GAUGE_TYPES_TS = (_JS / 'gauge_types.ts').read_text(encoding='utf-8')
 # The channel table and history window the preview (and the Telemetry
 # page's player) build gauge data with.
 LIVE_DATA_JS = (_JS / 'live_data.js').read_text(encoding='utf-8')
-# The old UI (until 2.0 replaces it) keeps its own copies of the engine.
-_LEGACY = _ROOT / 'frontend' / 'js'
 
 
 def _js_const(name):
@@ -63,7 +61,7 @@ def test_every_gauge_type_is_offered_in_the_editor_and_has_a_renderer():
     """The editor, the player and the export all draw from one renderer
     table, so a type is either drawn everywhere or nowhere. Video gauges are
     the recording itself (FFmpeg overlays it), not drawn."""
-    from gauge_channels import GAUGE_TYPES
+    from openlap.export.gauge_channels import GAUGE_TYPES
     types_js = GAUGE_TYPES_TS[GAUGE_TYPES_TS.index('GAUGE_TYPES: GaugeTypeInfo[] = ['):]
     types_js = types_js[:types_js.index('];')]
     js_types = set(re.findall(r"\{ value: '([^']+)',\s+label:", types_js))
@@ -87,23 +85,3 @@ def test_the_export_page_loads_every_gauge_renderer():
     assert imported == gauges
     worker = (_JS / 'export' / 'worker.js').read_text(encoding='utf-8')
     assert "from '../gauges/registry.js'" in worker
-
-
-def _strip_module_syntax(text):
-    text = re.sub(r"^import .*;\n", '', text, flags=re.M)
-    return re.sub(r'^export (const|class|function) ', r'\1 ', text, flags=re.M).lstrip('\n')
-
-
-@pytest.mark.parametrize('name', sorted(
-    p.relative_to(_JS).as_posix() for p in (_JS / 'gauges').glob('*.js')
-    if p.stem not in ('registry', 'with_image')) + ['live_data.js'])
-def test_the_old_ui_draws_with_the_same_code(name):
-    """Until 2.0 replaces the old UI, its gauges and live data are copies of
-    the engine's (classic scripts there, ES modules here): a change must be
-    made in both, or the old editor would preview one thing and export
-    another."""
-    def body(t):
-        return re.sub(r'^/\*\*.*?\*/\n', '', t, count=1, flags=re.S).strip()
-    engine = body(_strip_module_syntax((_JS / name).read_text(encoding='utf-8')))
-    legacy = body((_LEGACY / name).read_text(encoding='utf-8'))
-    assert engine == legacy, f'{name} differs between ui/src/engine and frontend/js'

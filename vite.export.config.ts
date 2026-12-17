@@ -1,5 +1,5 @@
 /**
- * The export page (canvas_export.py opens it in a hidden window): the gauge
+ * The export page (openlap/export/canvas_export.py opens it in a hidden window): the gauge
  * renderers in drawing workers. Built to export_page/, which the backend
  * serves and the packaged backend bundles.
  */

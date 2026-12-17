@@ -1,6 +1,6 @@
 /**
  * Typed wrappers for every backend method the UI calls (the public methods
- * of webview_api.WebviewAPI). One line per method; names follow the
+ * of openlap.api.backend.BackendAPI). One line per method; names follow the
  * backend's, in camelCase.
  */
 import { getTransport } from './transport';
@@ -18,11 +18,9 @@ export const api = {
   // Config and overlay layouts
   getConfig: () => call<AppConfig>('get_config'),
   saveConfig: (patch: ConfigPatch) => call<null>('save_config', patch),
-  getOverlay: () => call<OverlayLayout>('get_overlay'),
   saveOverlay: (layout: OverlayLayout, activePreset?: string) =>
     call<null>('save_overlay', layout, ...(activePreset != null ? [activePreset] : [])),
   saveOverlayAs: (name: string, layout: OverlayLayout) => call<null>('save_overlay_as', name, layout),
-  listPresets: () => call<string[]>('list_presets'),
   renamePreset: (oldName: string, newName: string) => call<null>('rename_preset', oldName, newName),
   deletePreset: (name: string) => call<null>('delete_preset', name),
 
@@ -31,7 +29,7 @@ export const api = {
   openFileDialog: (filters: string[], startDir = '') =>
     call<string | null>('open_file_dialog', filters, startDir),
 
-  // The session library (2.0)
+  // The session library
   getLibrary: () => call<Library>('get_library'),
   scanLibrary: () => call<Library>('scan_library'),
   getSessionSummary: (csv: string) => call<SessionSummary>('get_session_summary', csv),
@@ -45,17 +43,13 @@ export const api = {
   retryAutoSync: (csv: string) => call<{ queued: number }>('retry_auto_sync', csv),
 
   // Sessions
-  scanSessions: (folder: string) => call<Session[]>('scan_sessions', folder),
   scanAllSessions: (paths: string[]) => call<Session[]>('scan_all_sessions', paths),
   saveSessionsCache: (sessions: Session[]) => call<null>('save_sessions_cache', sessions),
   getSessionMeta: (csv: string) => call<SessionMeta>('get_session_meta', csv),
   editSessionInfo: (csv: string, overrides: Record<string, string>) =>
     call<null>('edit_session_info', csv, overrides),
   setSessionNotes: (csv: string, text: string) => call<null>('set_session_notes', csv, text),
-  bulkRenameTrack: (csvPaths: string[], newName: string) =>
-    call<{ updated: number }>('bulk_rename_track', csvPaths, newName),
   getSessionsAtTrack: (csv: string) => call<unknown[]>('get_sessions_at_track', csv),
-  getLapsForRefPicker: (csv: string) => call<unknown[]>('get_laps_for_ref_picker', csv),
   convertXrkSession: (csv: string) => call<{ ok: boolean; error?: string; csv_path?: string }>('convert_xrk_session', csv),
 
   // Video matching and sync
@@ -97,7 +91,6 @@ export const api = {
 
   // Video files
   getVideoServerPort: () => call<number>('get_video_server_port'),
-  getVideoFps: (path: string) => call<number>('get_video_fps', path),
   getVideoTimeline: (paths: string[]) => call<VideoTimeline>('get_video_timeline', paths),
 
   // Export

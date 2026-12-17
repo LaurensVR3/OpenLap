@@ -1,6 +1,6 @@
 [package]
 name = "openlap"
-version = "2.0.0-dev"
+version = "1.0.0-dev"
 description = "OpenLap: motorsport telemetry with video"
 authors = ["OpenLap contributors"]
 license = "GPL-3.0-or-later"

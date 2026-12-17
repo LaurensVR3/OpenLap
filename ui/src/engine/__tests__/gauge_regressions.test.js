@@ -1,6 +1,6 @@
 /**
  * Regression coverage for specific bugs found in the full-project gauge
- * review and fixed directly in frontend/js/gauges/*.js:
+ * review and fixed directly in ui/src/engine/gauges/*.js:
  *
  *  - bar.js / multiline.js bypassed GaugeBase.fmtValue for channels the
  *    editor explicitly allows on them (lap_time, delta_time), rendering

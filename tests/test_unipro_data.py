@@ -1,9 +1,9 @@
 """
-Tests for unipro_data.py — the Unipro Laptimer .uni binary loader.
+Tests for openlap/loaders/unipro.py — the Unipro Laptimer .uni binary loader.
 
 Uses a synthetic .uni built in-test (not a real user's telemetry — this
 format's reverse-engineered chunk framing is fully known and reproducible,
-see unipro_data.py's module docstring) rather than a bundled real session
+see openlap/loaders/unipro.py's module docstring) rather than a bundled real session
 fixture, since real .uni files are personal racing data.
 """
 import struct
@@ -14,7 +14,7 @@ import math
 
 import numpy as np
 
-from unipro_data import (
+from openlap.loaders.unipro import (
     is_unipro_uni, load_uni, _iter_chunks, _parse_date, _parse_track_name,
     _scan_gps_fixes, _reject_far_from_track, _reject_outliers, _reconstruct_elapsed,
     _scan_beacon_points, _detect_lap_crossings,
@@ -257,14 +257,14 @@ class TestLoadUni:
         assert elapsed_vals[-1] == pytest.approx(0.3, abs=0.05)
 
     def test_raises_on_wrong_magic(self, tmp_path):
-        from exceptions import MissingHeaderError
+        from openlap.exceptions import MissingHeaderError
         p = tmp_path / 'session.uni'
         p.write_bytes(b'NOPE' + b'\x00' * 100)
         with pytest.raises(MissingHeaderError):
             load_uni(str(p))
 
     def test_raises_when_no_recrdata_chunk(self, tmp_path):
-        from exceptions import NoDataRowsError
+        from openlap.exceptions import NoDataRowsError
         p = tmp_path / 'session.uni'
         header = b'UUni' + (4).to_bytes(4, 'big')
         p.write_bytes(header + _chunk(b'RECRDATE', bytes([0, 26, 7, 20, 12, 40, 56])))
@@ -272,7 +272,7 @@ class TestLoadUni:
             load_uni(str(p))
 
     def test_raises_when_no_gps_fixes_found(self, tmp_path):
-        from exceptions import NoDataRowsError
+        from openlap.exceptions import NoDataRowsError
         p = tmp_path / 'session.uni'
         header = b'UUni' + (4).to_bytes(4, 'big')
         body = _chunk(b'RECRDATA', b'\x00' * 200)  # no plausible GPS pattern anywhere

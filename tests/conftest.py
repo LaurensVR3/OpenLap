@@ -1,11 +1,6 @@
-import sys
-import os
 from pathlib import Path
 
 import pytest
-
-# Ensure the project root is importable
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
@@ -32,15 +27,15 @@ def not_telemetry_csv_path():
 
 @pytest.fixture
 def racebox_car_session(racebox_car_csv_path):
-    from racebox_data import load_csv
+    from openlap.loaders.racebox import load_csv
     return load_csv(racebox_car_csv_path)
 
 
 @pytest.fixture(autouse=True)
 def _private_best_lap_index(tmp_path_factory, monkeypatch):
     """Keep tests' best-lap index out of ~/.openlap."""
-    import best_lap_index
-    import export_runner
+    from openlap.library import best_lap_index
+    from openlap.export import export_runner
     monkeypatch.setattr(best_lap_index, "INDEX_FILE",
                         tmp_path_factory.mktemp("bestlaps") / "best_laps.json")
     monkeypatch.setattr(export_runner, "_BEST_LAPS", None)
@@ -49,7 +44,7 @@ def _private_best_lap_index(tmp_path_factory, monkeypatch):
 @pytest.fixture
 def tmp_config_dir(tmp_path, monkeypatch):
     """Redirect config to a temp dir so tests don't touch ~/.openlap/config.json."""
-    import app_config
+    from openlap import app_config
     fake_config = tmp_path / "config.json"
     nonexistent = tmp_path / "nonexistent.json"
     monkeypatch.setattr(app_config, "CONFIG_FILE", fake_config)
@@ -95,7 +90,7 @@ class SolidGaugeRenderer:
 @pytest.fixture(autouse=True)
 def gauge_renderer(monkeypatch):
     """Exports in tests draw with SolidGaugeRenderer, never a real window."""
-    import canvas_export
+    from openlap.export import canvas_export
     r = SolidGaugeRenderer()
     monkeypatch.setattr(canvas_export, 'app_renderer', lambda: r)
     return r

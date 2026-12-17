@@ -8,8 +8,8 @@
 //!   {"kind":"host","id":"h1","op":..,"args":..}   a request for the app (host.rs)
 //!
 //! Lines to the backend (stdin): {"kind":"call",..}, {"kind":"reply",..},
-//! {"kind":"window_closed",..}, {"kind":"shutdown"}. See ipc_server.py and
-//! host.py on the Python side.
+//! {"kind":"window_closed",..}, {"kind":"shutdown"}. See openlap/server/ipc.py and
+//! openlap/server/host.py on the Python side.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -171,7 +171,7 @@ pub fn default_launch(app: &AppHandle, extra_args: Vec<String>) -> Result<Launch
         // Repository root = this crate's parent folder.
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().map(PathBuf::from).unwrap();
         let python = std::env::var("OPENLAP_PYTHON").unwrap_or_else(|_| "python".to_string());
-        let mut all = vec![root.join("main.py").to_string_lossy().into_owned()];
+        let mut all = vec!["-m".to_string(), "openlap".to_string()];
         all.extend(args);
         return Ok(Launch { program: PathBuf::from(python), args: all, cwd: Some(root), env });
     }
@@ -363,7 +363,7 @@ mod tests {
 
     #[test]
     fn unknown_fields_are_ignored() {
-        let m = parse(r#"{"kind":"ready","version":"2.0.0","pid":123}"#);
-        assert_eq!(m.version.as_deref(), Some("2.0.0"));
+        let m = parse(r#"{"kind":"ready","version":"1.0.0","pid":123}"#);
+        assert_eq!(m.version.as_deref(), Some("1.0.0"));
     }
 }

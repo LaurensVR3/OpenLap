@@ -1,6 +1,6 @@
-"""ipc_server: the backend's calls and events over stdio (OpenLap 2.0's
+"""ipc_server: the backend's calls and events over stdio (the desktop app's
 sidecar protocol), in-process against a fake API and end to end against
-`python main.py --serve`."""
+`python -m openlap --serve`."""
 import io
 import json
 import math
@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-import ipc_server
-from ipc_server import IpcServer, dumps
+from openlap.server import ipc
+from openlap.server.ipc import IpcServer, dumps
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -185,7 +185,7 @@ class TestServeLoop:
 def _spawn(tmp_path):
     env = dict(os.environ, USERPROFILE=str(tmp_path), HOME=str(tmp_path),
                PYTHONIOENCODING='utf-8')
-    return subprocess.Popen([sys.executable, str(ROOT / 'main.py'), '--serve'], cwd=str(ROOT),
+    return subprocess.Popen([sys.executable, '-m', 'openlap', '--serve'], cwd=str(ROOT),
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, env=env)
 
@@ -218,13 +218,14 @@ def test_backend_serves_calls_and_quits_on_shutdown(tmp_path):
         _send(proc, {'kind': 'call', 'id': 2, 'method': '_load_session', 'args': ['x']})
         m = _read(proc)
         assert m['id'] == 2 and m['ok'] is False
-        # A call that needs the app (a confirm dialog): the backend asks the
+        # A call that needs the app (a folder dialog): the backend asks the
         # app, and answers the call once the app replies.
-        _send(proc, {'kind': 'call', 'id': 3, 'method': 'confirm_clear_queue', 'args': []})
+        _send(proc, {'kind': 'call', 'id': 3, 'method': 'open_folder_dialog', 'args': ['']})
         req = _read(proc)
-        assert req['kind'] == 'host' and req['op'] == 'confirm'
-        _send(proc, {'kind': 'reply', 'id': req['id'], 'ok': True, 'result': True})
-        assert _read(proc) == {'kind': 'result', 'id': 3, 'ok': True, 'result': True}
+        assert req['kind'] == 'host' and req['op'] == 'pick_folder'
+        _send(proc, {'kind': 'reply', 'id': req['id'], 'ok': True, 'result': 'C:/data'})
+        assert _read(proc) == {'kind': 'result', 'id': 3, 'ok': True,
+                               'result': os.path.normpath('C:/data')}
         _send(proc, {'kind': 'shutdown'})
         assert proc.wait(15) == 0
     finally:
@@ -233,8 +234,9 @@ def test_backend_serves_calls_and_quits_on_shutdown(tmp_path):
 
 
 def test_protect_stdout_moves_prints_off_the_protocol(tmp_path):
-    code = ('import ipc_server, os, sys, subprocess\n'
-            'out = ipc_server.protect_stdout()\n'
+    code = ('import os, sys, subprocess\n'
+            'from openlap.server import ipc\n'
+            'out = ipc.protect_stdout()\n'
             'print("stray print")\n'
             'os.write(1, b"raw fd write\\n")\n'
             'subprocess.run([sys.executable, "-c", "print(\'child\')"])\n'
@@ -249,8 +251,9 @@ def test_protect_stdout_moves_prints_off_the_protocol(tmp_path):
 def test_imports_do_not_wait_for_the_reader(tmp_path):
     # On Windows, loading an extension module (numpy) while a thread waits
     # on a read of the stdin pipe hung until the next line arrived.
-    code = ('import ipc_server, sys, threading, time\n'
-            'inp = ipc_server.protect_stdin()\n'
+    code = ('import sys, threading, time\n'
+            'from openlap.server import ipc\n'
+            'inp = ipc.protect_stdin()\n'
             'got = []\n'
             't = threading.Thread(target=lambda: got.append(inp.readline()), daemon=True)\n'
             't.start(); time.sleep(0.3)\n'
@@ -275,7 +278,7 @@ def test_imports_do_not_wait_for_the_reader(tmp_path):
             proc.kill()
 
 
-# ── Development bridge (main.py --serve-http) ────────────────────────────────
+# ── Development bridge (--serve-http) ────────────────────────────────
 
 class _BridgeApi:
     def add(self, a, b):
@@ -290,9 +293,9 @@ class _BridgeApi:
 
 @pytest.fixture
 def bridge():
-    import host as host_mod
+    from openlap.server import host as host_mod
     before = host_mod.get_host()
-    httpd = ipc_server.make_http_server(_BridgeApi(), 0)
+    httpd = ipc.make_http_server(_BridgeApi(), 0)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     yield f'http://127.0.0.1:{httpd.server_address[1]}'
     httpd.shutdown()
@@ -337,7 +340,7 @@ def test_bridge_refuses_calls_without_its_header_or_from_other_origins(bridge):
 
 def test_bridge_streams_backend_events(bridge):
     import urllib.request
-    import host as host_mod
+    from openlap.server import host as host_mod
     req = urllib.request.Request(f'{bridge}/events', headers={'Origin': 'http://localhost:1420'})
     with urllib.request.urlopen(req, timeout=5) as r:
         assert r.readline().startswith(b'event: ready')

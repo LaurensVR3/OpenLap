@@ -47,11 +47,11 @@ jobs:
       - name: Run pytest
         run: python -m pytest tests/ -q
 
-      # Imports every OpenLap module and style plugin from source, catching a
+      # Imports every OpenLap module from source, catching a
       # module that no longer imports on this platform even if no test
       # exercises it. The packaged build gets the same check in release.yml.
       - name: Import smoke test (source)
-        run: python scripts/smoke_test_build.py -- python main.py
+        run: python scripts/smoke_test_build.py -- python -m openlap
 
   javascript:
     name: JavaScript

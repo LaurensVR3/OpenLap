@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-import gopro_data as g
+from openlap.loaders import gopro as g
 
 
 def _klv(key, typ, size, repeat, payload):
@@ -80,7 +80,7 @@ def test_session_is_on_the_video_clock(monkeypatch):
 
     class _Info:
         duration = 60.0
-    monkeypatch.setattr('video_renderer.probe_video', lambda p: _Info())
+    monkeypatch.setattr('openlap.export.video_renderer.probe_video', lambda p: _Info())
     s = g.load_gopro('GX010001.MP4')
     assert s.source == 'GoPro'
     assert s.all_points[0].elapsed == pytest.approx(0.0)
@@ -89,7 +89,8 @@ def test_session_is_on_the_video_clock(monkeypatch):
 
 
 def test_gopro_recording_with_no_logger_becomes_a_synced_session(tmp_config_dir, monkeypatch):
-    import app_config, session_scanner
+    from openlap import app_config
+    from openlap.library import session_scanner
     from datetime import timedelta
     monkeypatch.setattr(app_config, 'FILE_META_CACHE_FILE', tmp_config_dir / 'meta.json')
     monkeypatch.setattr(app_config, 'SCAN_CACHE_FILE', tmp_config_dir / 'scan.json')
@@ -100,8 +101,8 @@ def test_gopro_recording_with_no_logger_becomes_a_synced_session(tmp_config_dir,
     monkeypatch.setattr(session_scanner, 'scan_videos', lambda *a, **k: list(clips))
     monkeypatch.setattr(session_scanner, 'scan_csvs', lambda *a, **k: [])
     monkeypatch.setattr(session_scanner, 'scan_pending_xrk', lambda *a, **k: [])
-    from webview_api import WebviewAPI
-    api = WebviewAPI()
+    from openlap.api.backend import BackendAPI
+    api = BackendAPI()
     api._config.video_path = '/v'
     (s,) = api.scan_all_sessions([str(tmp_config_dir)])
     assert s['source'] == 'GoPro' and s['csv_path'] == '/v/GX010042.MP4'

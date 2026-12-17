@@ -20,9 +20,9 @@ import pytest
 
 def _make_session_and_job(n_points=21, duration=10.0, lap_offset=0.0):
     """Minimal real Session/RenderJob/Lap."""
-    from data_model import DataPoint, Lap, Session
+    from openlap.telemetry.data_model import DataPoint, Lap, Session
     from datetime import datetime, timezone
-    from video_renderer import RenderJob
+    from openlap.export.video_renderer import RenderJob
 
     now = datetime(2024, 1, 1, tzinfo=timezone.utc)
     step = duration / (n_points - 1)
@@ -92,7 +92,7 @@ def _render(tmp_path, *, proc_kwargs=None, info=None, **kw):
     """Run render_lap with FFmpeg and gauge drawing mocked. Returns
     (the fake FFmpeg process, out_path)."""
     import numpy as np
-    from video_renderer import VideoInfo, render_lap
+    from openlap.export.video_renderer import VideoInfo, render_lap
     sess, job = kw.pop('session_job', None) or _make_session_and_job()
     info = info or VideoInfo(width=64, height=48, fps=Fraction(30), duration=20.0, has_audio=True)
     procs = []
@@ -107,8 +107,8 @@ def _render(tmp_path, *, proc_kwargs=None, info=None, **kw):
                 show_map=False, show_telemetry=True, padding=0.0,
                 overlay_layout=_LAYOUT, log_cb=lambda _m: None)
     args.update(kw)
-    with patch('video_renderer.probe_video', return_value=info), \
-         patch('video_renderer._popen', side_effect=fake_popen):
+    with patch('openlap.export.video_renderer.probe_video', return_value=info), \
+         patch('openlap.export.video_renderer._popen', side_effect=fake_popen):
         render_lap(**args)
     return procs[0] if procs else None, out
 
@@ -121,13 +121,13 @@ class TestOutputOnlyOnSuccess:
         assert proc.stdin.frames == 300 and proc.stdin.closed   # 10 s at 30 fps
 
     def test_ffmpeg_failure_raises_with_its_message_and_leaves_no_file(self, tmp_path):
-        from exceptions import VideoMuxError
+        from openlap.exceptions import VideoMuxError
         with pytest.raises(VideoMuxError, match='Unknown encoder'):
             _render(tmp_path, proc_kwargs={'returncode': 1, 'stderr': b'Unknown encoder foo\n'})
         assert os.listdir(tmp_path) == []
 
     def test_silent_ffmpeg_failure_still_gives_advice(self, tmp_path):
-        from exceptions import VideoMuxError
+        from openlap.exceptions import VideoMuxError
         with pytest.raises(VideoMuxError, match='Detect Encoders'):
             _render(tmp_path, proc_kwargs={'returncode': 1})
 
@@ -151,12 +151,12 @@ class TestCancellation:
 
 class TestExceptionCleanup:
     def test_gauge_drawing_error_propagates_and_cleans_up(self, tmp_path, gauge_renderer):
-        from video_renderer import VideoInfo, render_lap
+        from openlap.export.video_renderer import VideoInfo, render_lap
         sess, job = _make_session_and_job()
         procs = []
-        with patch('video_renderer.probe_video',
+        with patch('openlap.export.video_renderer.probe_video',
                    return_value=VideoInfo(64, 48, Fraction(30), 20.0)), \
-             patch('video_renderer._popen',
+             patch('openlap.export.video_renderer._popen',
                    side_effect=lambda cmd, **_: procs.append(_FakeProc(cmd)) or procs[-1]):
             gauge_renderer.fail = RuntimeError('boom')
             with pytest.raises(RuntimeError, match='boom'):
@@ -170,7 +170,7 @@ class TestExceptionCleanup:
 class TestEncoderFallback:
     def test_unusable_hardware_encoder_falls_back_before_rendering(self, tmp_path):
         logs = []
-        with patch('video_renderer.encoder_works', return_value=False):
+        with patch('openlap.export.video_renderer.encoder_works', return_value=False):
             proc, _ = _render(tmp_path, encoder='h264_nvenc', log_cb=logs.append)
         assert proc.cmd[proc.cmd.index('-c:v') + 1] == 'libx264'
         assert any('libx264' in m for m in logs)
@@ -178,30 +178,30 @@ class TestEncoderFallback:
 
 class TestMissingExportFolder:
     def test_missing_folder_is_an_error_not_a_silent_success(self, tmp_path):
-        from exceptions import VideoMuxError
+        from openlap.exceptions import VideoMuxError
         with pytest.raises(VideoMuxError, match='does not exist'):
             _render(tmp_path, out_path=str(tmp_path / 'gone' / 'out.mp4'))
 
 
 class TestFrameWindowAndSeek:
     def test_single_clip_seeks_to_lap_start(self, tmp_path):
-        from video_renderer import VideoInfo
+        from openlap.export.video_renderer import VideoInfo
         sess, job = _make_session_and_job(lap_offset=20.0)
         proc, _ = _render(tmp_path, session_job=(sess, job), sync_offset=2.5,
                           info=VideoInfo(64, 48, Fraction(30), 60.0, has_audio=True))
         assert proc.cmd[proc.cmd.index('-ss') + 1] == '22.500000'
 
     def test_multi_clip_opens_only_the_clips_the_window_covers(self, tmp_path):
-        from video_renderer import VideoInfo
+        from openlap.export.video_renderer import VideoInfo
         sess, job = _make_session_and_job(lap_offset=25.0, duration=10.0)
         infos = {'a.mp4': VideoInfo(64, 48, Fraction(30), 20.0),
                  'b.mp4': VideoInfo(64, 48, Fraction(30), 20.0),
                  'c.mp4': VideoInfo(64, 48, Fraction(30), 20.0)}
-        with patch('video_renderer.probe_video', side_effect=lambda p: infos[p]):
+        with patch('openlap.export.video_renderer.probe_video', side_effect=lambda p: infos[p]):
             import numpy as np
-            from video_renderer import render_lap
+            from openlap.export.video_renderer import render_lap
             procs = []
-            with patch('video_renderer._popen',
+            with patch('openlap.export.video_renderer._popen',
                        side_effect=lambda cmd, **_: procs.append(_FakeProc(cmd)) or procs[-1]):
                 render_lap('a.mp4', str(tmp_path / 'o.mp4'), sess, job, 0.0, 'libx264', 18,
                            False, True, padding=0.0, overlay_layout=_LAYOUT,
@@ -215,17 +215,17 @@ class TestFrameWindowAndSeek:
 
 class TestClipSources:
     def test_window_spanning_a_boundary_uses_both_clips(self):
-        from video_renderer import clip_sources
+        from openlap.export.video_renderer import clip_sources
         assert clip_sources(['a', 'b', 'c'], [10.0, 10.0, 10.0], 8.0, 14.0) == [('a', 8.0), ('b', 0.0)]
 
     def test_window_inside_one_clip(self):
-        from video_renderer import clip_sources
+        from openlap.export.video_renderer import clip_sources
         assert clip_sources(['a', 'b'], [10.0, 10.0], 12.0, 15.0) == [('b', 2.0)]
 
 
 class TestAtlasLayout:
     def test_tiles_do_not_overlap_in_the_atlas_and_keep_layout_order(self):
-        from overlay_worker import atlas_layout
+        from openlap.export.overlay_worker import atlas_layout
         layout = {'gauges': [dict(g, visible=True) for g in (
             {'type': 'Numeric', 'x': 0.0, 'y': 0.0, 'w': 0.2, 'h': 0.2},
             {'type': 'Bar', 'x': 0.7, 'y': 0.7, 'w': 0.3, 'h': 0.1},
@@ -243,7 +243,7 @@ class TestAtlasLayout:
         assert aw * ah < 1920 * 1080 / 2   # the point of it
 
     def test_nothing_visible_means_no_overlay(self):
-        from overlay_worker import atlas_layout
+        from openlap.export.overlay_worker import atlas_layout
         assert atlas_layout({'gauges': [{'type': 'Dial', 'visible': False}]}, 640, 480) == ([], None)
 
 
@@ -275,7 +275,7 @@ def _probe(path):
 @needs_ffmpeg
 class TestRealExport:
     def _render_real(self, tmp_path, clips, out_name='out.mp4', **kw):
-        from video_renderer import render_lap
+        from openlap.export.video_renderer import render_lap
         sess, job = _make_session_and_job(lap_offset=kw.pop('lap_offset', 1.0), duration=2.0)
         out = str(tmp_path / out_name)
         render_lap(clips[0], out, sess, job, sync_offset=0.0, encoder='libx264', crf=30,
@@ -318,7 +318,7 @@ class TestRealExport:
     def test_hdr_footage_is_tone_mapped_to_sdr(self, tmp_path):
         """A PQ (HDR10) clip comes out as tagged SDR BT.709 with its picture
         tone-mapped, not re-encoded as if it were SDR (washed out)."""
-        from video_renderer import hdr_to_sdr_filter, probe_video
+        from openlap.export.video_renderer import hdr_to_sdr_filter, probe_video
         if not hdr_to_sdr_filter():
             pytest.skip('FFmpeg without zscale')
         clip = tmp_path / 'hdr.mov'
@@ -358,7 +358,7 @@ class TestSecondVideo:
 
     def test_second_video_appears_in_its_box_at_its_time(self, tmp_path):
         import numpy as np
-        from video_renderer import render_lap
+        from openlap.export.video_renderer import render_lap
         main, cam2 = tmp_path / 'main.mov', tmp_path / 'cam2.mov'
         _make_clip(main, 5, 'blue')
         _make_clip(cam2, 5, 'red')
@@ -386,7 +386,7 @@ class TestSecondVideo:
 
 
 def test_an_hdr_second_video_is_tone_mapped_too():
-    from video_renderer import build_ffmpeg_cmd, _HDR_TO_SDR
+    from openlap.export.video_renderer import build_ffmpeg_cmd, _HDR_TO_SDR
     from fractions import Fraction
     layer = {'sources': [('cam2.mov', 0.0)], 'delay': 0.0, 'rect': (0, 0, 100, 100),
              'tonemap': _HDR_TO_SDR}
@@ -399,8 +399,8 @@ def test_an_hdr_second_video_is_tone_mapped_too():
 def test_layer_offsets_line_both_laps_up_from_their_start():
     """Reference lap video: both laps play from their own line crossing."""
     from datetime import datetime, timezone
-    from data_model import DataPoint, Lap
-    from video_layers import layers_for
+    from openlap.telemetry.data_model import DataPoint, Lap
+    from openlap.export.video_layers import layers_for
 
     def lap(start, csv):
         pts = [DataPoint(record=0, time=datetime(2024, 1, 1, tzinfo=timezone.utc), lat=0, lon=0,

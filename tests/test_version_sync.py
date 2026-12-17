@@ -1,11 +1,11 @@
-"""One version: _version.py. The app shell (Tauri, Cargo) and the UI
+"""One version: openlap/_version.py. The app shell (Tauri, Cargo) and the UI
 package must carry the same, or the installer, the About box and the update
 check would disagree."""
 import json
 import re
 from pathlib import Path
 
-from _version import __version__
+from openlap._version import __version__
 
 ROOT = Path(__file__).resolve().parent.parent
 

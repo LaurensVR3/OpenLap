@@ -1,5 +1,5 @@
 /* The overlay player's own elements (engine/overlay_player.js builds them).
-   OpenLap 2.0 draws the controls itself, so its bar stays hidden. */
+   OpenLap draws the controls itself, so its bar stays hidden. */
 .op-root {
   position: relative;
   display: flex;

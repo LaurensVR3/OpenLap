@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import pytest
 
-from session_scanner import (
+from openlap.library.session_scanner import (
     VideoFile, VideoGroup,
     group_videos, _make_group,
     _read_csv_start_time, _csv_source, _sniff_candidate,
@@ -115,7 +115,7 @@ def test_session_matches_the_recording_that_started_nearest():
     """Camera clocks are often minutes off; the logger and camera are started
     together. With a clock 2.5 min fast, the previous run's recording seems to
     be still running at the next session's start — it must not win."""
-    from session_scanner import recording_rank
+    from openlap.library.session_scanner import recording_rank
     t = _utc(2024, 8, 20, 8, 48, 51)
     previous_run = group_videos([_make_video('/p.mp4', _utc(2024, 8, 20, 8, 40, 12), 659.0)])[0]
     this_run = group_videos([_make_video('/t.mp4', _utc(2024, 8, 20, 8, 51, 18), 628.0)])[0]
@@ -123,7 +123,7 @@ def test_session_matches_the_recording_that_started_nearest():
 
 
 def test_short_clip_never_beats_a_real_recording():
-    from session_scanner import recording_rank
+    from openlap.library.session_scanner import recording_rank
     t = _utc(2024, 1, 1, 12, 24, 46)
     phone = group_videos([_make_video('/IMG_1.MOV', _utc(2024, 1, 1, 12, 27, 59), 16.0)])[0]
     onboard = group_videos([_make_video('/DJI_0714_001.MP4', _utc(2024, 1, 1, 12, 28, 42), 409.0)])[0]
@@ -329,7 +329,7 @@ def test_solve_camera_offset_partial_match_picks_best_alignment():
 def test_video_extensions_match_regardless_of_case_and_skip_camera_proxies(tmp_path):
     """Camera files come as .MP4, .mp4 and .Mp4; MPEG-TS (.MTS) cameras were
     ignored entirely; GoPro/DJI low-res proxies (.LRV/.LRF) duplicate clips."""
-    from session_scanner import is_video_file
+    from openlap.library.session_scanner import is_video_file
     for name in ('a.MP4', 'b.mp4', 'c.Mp4', 'd.MTS', 'e.m2ts', 'f.webm', 'g.MOV'):
         assert is_video_file(name), name
     for name in ('a.LRV', 'b.LRF', 'c.THM', 'd.csv', 'e.jpg'):

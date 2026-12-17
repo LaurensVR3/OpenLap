@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 from test_build_laps import _track_pts   # a circle driven N times at constant speed
 
-from data_model import Session
+from openlap.telemetry.data_model import Session
 
 
 def _session(laps=6, lap_s=30.0, offset_deg=0.0):
@@ -29,12 +29,12 @@ def _point_at(sess, frac):
 
 @pytest.fixture
 def api_with(tmp_config_dir, monkeypatch):
-    import app_config
+    from openlap import app_config
     # set_track_line also clears the metadata cache: keep it off the real ~/.openlap
     monkeypatch.setattr(app_config, 'FILE_META_CACHE_FILE', tmp_config_dir / 'meta.json')
     monkeypatch.setattr(app_config, 'SCAN_CACHE_FILE', tmp_config_dir / 'scan.json')
-    from webview_api import WebviewAPI
-    api = WebviewAPI()
+    from openlap.api.backend import BackendAPI
+    api = BackendAPI()
     sessions = {}
 
     def load_one(path):
@@ -68,14 +68,14 @@ def test_sectors_are_kept_in_driving_order(api_with):
     api_with.set_track_line('/a.csv', 'sector', *_point_at(base, 0.75))
     api_with.set_track_line('/a.csv', 'sector', *_point_at(base, 0.25))
     s = api_with._load_session('/a.csv')
-    from lap_detection import sector_boundaries
+    from openlap.telemetry.lap_detection import sector_boundaries
     lap = [l for l in s.laps if not l.is_outlap and not l.is_inlap][0]
     b = sector_boundaries(lap, s.sector_lines)
     assert b == sorted(b) and b[0] == pytest.approx(7.5, abs=0.2) and b[1] == pytest.approx(22.5, abs=0.2)
 
 
 def test_user_sectors_split_the_lap_and_add_up(api_with):
-    import video_renderer as vr
+    from openlap.export import video_renderer as vr
     base = _session()
     api_with.set_track_line('/a.csv', 'finish', *_point_at(base, 0.0))
     api_with.set_track_line('/a.csv', 'sector', *_point_at(base, 0.5))

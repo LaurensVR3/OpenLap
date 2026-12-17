@@ -1,10 +1,10 @@
 """
 smoke_test_build.py — Verify a build can import everything OpenLap needs.
 
-Runs the app's --self-test mode (see self_test.py) with a module list derived
+Runs the app's --self-test mode (see openlap/self_test.py) with a module list derived
 from the source tree, so nothing here has to be kept in sync by hand:
 
-  * every top-level .py module in the repo (except main.py, the entry point)
+  * every module of the openlap package (except __main__, the entry point)
   * the import package of every runtime dependency in pyproject.toml, plus
     any optional-dependency groups named with --extra
   * with --export, a short real export (hidden export window + FFmpeg)
@@ -13,8 +13,8 @@ Usage:
   python scripts/smoke_test_build.py [--extra NAME ...] -- LAUNCHER...
 
   LAUNCHER is the command that starts OpenLap, e.g.
-    dist/OpenLap/OpenLap.exe          (packaged build)
-    python main.py                    (source checkout)
+    dist/app/OpenLap.exe              (packaged build)
+    python -m openlap                 (source checkout; --export needs the app)
 
 Exits non-zero, listing what's broken, if any check fails.
 """
@@ -41,12 +41,18 @@ def _norm(name: str) -> str:
 
 
 def first_party_modules() -> list:
-    return [p.stem for p in sorted(ROOT.glob('*.py')) if p.stem != 'main']
+    mods = []
+    for p in sorted((ROOT / 'openlap').rglob('*.py')):
+        parts = p.relative_to(ROOT).with_suffix('').parts
+        if parts[-1] == '__main__':
+            continue
+        mods.append('.'.join(parts[:-1] if parts[-1] == '__init__' else parts))
+    return mods
 
 
 def dependency_modules(extras: list) -> list:
     """Import names for the runtime dependencies (and chosen extras) that
-    apply to this platform, e.g. Pillow -> PIL, pywebview -> webview.
+    apply to this platform, e.g. Pillow -> PIL.
     The mapping comes from the installed distributions' own metadata, so it
     must run in the environment the build was made from."""
     with open(ROOT / 'pyproject.toml', 'rb') as f:

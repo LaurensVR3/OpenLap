@@ -1,4 +1,4 @@
-//! What the backend asks of the app (host.py on the Python side): windows
+//! What the backend asks of the app (openlap/server/host.py on the Python side): windows
 //! of its own (the hidden export page, the racebox.pro login), scripts run
 //! in them with their result, file dialogs and confirms.
 //!
@@ -191,7 +191,7 @@ fn eval(app: &AppHandle, args: &Value) -> Result<Value, String> {
         return Err(e.to_string());
     }
     // A page that navigates away loses the script: give up after a while
-    // (host.py retries the way it did with pywebview).
+    // (openlap/server/host.py retries).
     let outcome = tauri::async_runtime::block_on(async {
         tokio::time::timeout(Duration::from_secs(20), rx).await
     });

@@ -12,7 +12,6 @@ all encode this. It has been broken and re-fixed several times, always by one
 side drifting (an outlap treated as 0, a lap index vs lap number mix-up, or a
 video timeline that no longer matches the exported one). These tests pin each
 side to the same numbers so a change to any of them fails here first.
-The JS side of the same contract lives in frontend/tests/data_sync.test.js.
 """
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
@@ -44,8 +43,8 @@ def test_get_laps_exposes_the_same_elapsed_start_to_the_frontend(
         tmp_config_dir, racebox_car_csv_path, racebox_car_session):
     """The Data page computes outlapDur from get_laps()[..].elapsed_start of
     the first non-outlap entry; that must be the loader's value, not 0."""
-    from webview_api import WebviewAPI
-    api = WebviewAPI()
+    from openlap.api.backend import BackendAPI
+    api = BackendAPI()
     rows = api.get_laps(racebox_car_csv_path)
     assert rows, 'get_laps returned nothing for the RaceBox fixture'
     first_timed_row = next(r for r in rows if not r['is_outlap'])
@@ -60,7 +59,7 @@ def test_get_laps_exposes_the_same_elapsed_start_to_the_frontend(
 # ── Export side: render_lap's frame window ────────────────────────────────────
 
 def _session_with_outlap(outlap_s=20.0, lap_s=10.0, hz=10):
-    from data_model import DataPoint, Lap, Session
+    from openlap.telemetry.data_model import DataPoint, Lap, Session
     now = datetime(2024, 1, 1, tzinfo=timezone.utc)
 
     def _pt(i, elapsed, lap, lap_elapsed):
@@ -81,7 +80,7 @@ def _session_with_outlap(outlap_s=20.0, lap_s=10.0, hz=10):
 
 
 def test_frame_window_starts_at_sync_offset_plus_lap_start():
-    from video_renderer import RenderJob, frame_window
+    from openlap.export.video_renderer import RenderJob, frame_window
     sess, lap1 = _session_with_outlap(outlap_s=20.0, lap_s=10.0)
     job = RenderJob('Lap01', lap1)
     assert job.gpx_start == lap1.elapsed_start == pytest.approx(20.0)
@@ -95,7 +94,7 @@ def test_render_lap_seeks_ffmpeg_to_sync_offset_plus_lap_start(tmp_path):
     """The export reads the video from exactly that frame: FFmpeg's input
     seek is the frame window's start."""
     from fractions import Fraction
-    from video_renderer import RenderJob, VideoInfo, render_lap
+    from openlap.export.video_renderer import RenderJob, VideoInfo, render_lap
     sess, lap1 = _session_with_outlap(outlap_s=20.0, lap_s=10.0)
     cmds = []
 
@@ -119,9 +118,9 @@ def test_render_lap_seeks_ffmpeg_to_sync_offset_plus_lap_start(tmp_path):
 
     layout = {'gauges': [{'type': 'Numeric', 'channel': 'speed', 'visible': True,
                           'x': 0, 'y': 0, 'w': 0.5, 'h': 0.5}]}
-    with patch('video_renderer.probe_video',
+    with patch('openlap.export.video_renderer.probe_video',
                return_value=VideoInfo(64, 48, Fraction(30), 120.0)), \
-         patch('video_renderer._popen', side_effect=lambda cmd, **_: _Proc(cmd)):
+         patch('openlap.export.video_renderer._popen', side_effect=lambda cmd, **_: _Proc(cmd)):
         render_lap(video_path='fake.mp4', out_path=str(tmp_path / 'out.mp4'),
                    session=sess, job=RenderJob('Lap01', lap1), sync_offset=2.5,
                    encoder='libx264', crf=18, show_map=False,
@@ -137,7 +136,7 @@ def test_auto_sync_offset_is_video_time_of_telemetry_zero():
     """auto_sync's result must be usable directly as sync_offset: the video is
     `offset` seconds ahead of the telemetry, so lap 1 (telemetry t=20) sits at
     video t = offset + 20 — same formula the Mark button and render_lap use."""
-    from auto_sync import _correlate
+    from openlap.telemetry.auto_sync import _correlate
     fps = 5.0
     n = int(120 * fps)
     t = np.arange(n) / fps

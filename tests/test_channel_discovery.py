@@ -1,12 +1,12 @@
 """
-Tests for channel_discovery.py — discovering and classifying a session's
+Tests for openlap/telemetry/channel_discovery.py — discovering and classifying a session's
 available gauge channels (fixed GAUGE_CHANNELS + dynamic DataPoint.extra).
 """
 import pytest
 
-from channel_discovery import is_noisy_channel, list_channels
-from data_model import DataPoint, Session
-from gauge_channels import GAUGE_CHANNELS
+from openlap.telemetry.channel_discovery import is_noisy_channel, list_channels
+from openlap.telemetry.data_model import DataPoint, Session
+from openlap.export.gauge_channels import GAUGE_CHANNELS
 
 
 # ── is_noisy_channel ─────────────────────────────────────────────────────────

@@ -15,7 +15,6 @@ dependencies = [
     "scipy>=1.10",
     "Pillow>=10.0",
     "pandas>=2.0",
-    "pywebview>=5.0",
     # AIM XRK reader. Windows has the option of the AIM-distributed MatLabXRK
     # DLL (downloaded at runtime from aim-sportline.com); macOS/Linux must use
     # libxrk because AIM does not ship a native binary for those platforms.
@@ -32,17 +31,17 @@ dev = [
 ]
 
 [project.scripts]
-openlap = "main:main"
+openlap-backend = "openlap.__main__:main"
 
 [tool.setuptools.dynamic]
-version = {attr = "_version.__version__"}
+version = {attr = "openlap._version.__version__"}
 
-[tool.setuptools]
-# An app, not a library: run from the source tree or the packaged build.
-packages = []
+[tool.setuptools.packages.find]
+include = ["openlap*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 python_files = ["test_*.py"]
 
-# Frontend JS tests: npm run test:run  (Vitest + jsdom, see vitest.config.js)
+# UI tests: npm run test:run  (Vitest + jsdom, see vite.config.ts)

@@ -1,5 +1,5 @@
 """
-Tests for auto_sync.py — video/telemetry sync offset detection.
+Tests for openlap/telemetry/auto_sync.py — video/telemetry sync offset detection.
 
 All tests use small synthetic numpy signal arrays (no real video files or
 ffmpeg/ffprobe subprocess calls, except where explicitly monkeypatched).
@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from auto_sync import _correlate, _append_gap_frames, _video_gap_seconds, _load_session
+from openlap.telemetry.auto_sync import _correlate, _append_gap_frames, _video_gap_seconds, _load_session
 
 
 # ── _load_session — format detection ─────────────────────────────────────────
@@ -28,7 +28,7 @@ class TestLoadSessionDispatch:
     @pytest.mark.parametrize('source', ['RaceBox', 'AIM Mychron', 'MoTeC', 'Unipro', 'NotARealSource', ''])
     def test_any_source_string_goes_through_the_shared_loader(self, source, monkeypatch):
         sentinel = object()
-        monkeypatch.setattr('session_loader.load_file', lambda p: sentinel)
+        monkeypatch.setattr('openlap.telemetry.session_loader.load_file', lambda p: sentinel)
         assert _load_session('/fake/path', source) is sentinel
 
     def test_real_racebox_file_loads_by_content(self, racebox_car_csv_path):
@@ -183,7 +183,7 @@ def test_video_gap_seconds_computes_real_gap(monkeypatch):
     def _fake_ct(path):
         return {'a.mp4': t0, 'b.mp4': t1}[path]
 
-    monkeypatch.setattr('auto_sync._probe_creation_time', _fake_ct)
+    monkeypatch.setattr('openlap.telemetry.auto_sync._probe_creation_time', _fake_ct)
     # Segment A duration is 80s, so the real gap between A's end and B's
     # start is 130 - 80 = 50s.
     gap = _video_gap_seconds('a.mp4', prev_duration=80.0, cur_path='b.mp4')
@@ -194,14 +194,14 @@ def test_video_gap_seconds_clamps_negative_to_zero(monkeypatch):
     t0 = datetime(2024, 6, 15, 12, 0, 0, tzinfo=timezone.utc)
     t1 = t0 + timedelta(seconds=10)   # overlapping / back-to-back segments
 
-    monkeypatch.setattr('auto_sync._probe_creation_time',
+    monkeypatch.setattr('openlap.telemetry.auto_sync._probe_creation_time',
                         lambda path: {'a.mp4': t0, 'b.mp4': t1}[path])
     gap = _video_gap_seconds('a.mp4', prev_duration=80.0, cur_path='b.mp4')
     assert gap == 0.0
 
 
 def test_video_gap_seconds_missing_creation_time_falls_back_to_zero(monkeypatch):
-    monkeypatch.setattr('auto_sync._probe_creation_time', lambda path: None)
+    monkeypatch.setattr('openlap.telemetry.auto_sync._probe_creation_time', lambda path: None)
     gap = _video_gap_seconds('a.mp4', prev_duration=80.0, cur_path='b.mp4')
     assert gap == 0.0
 
@@ -214,7 +214,7 @@ class TestCorrelateChannels:
     the same run (rather than video motion vs G-force) — trying every
     channel both files have usable data for (RPM, G-force, Speed, Altitude)
     and keeping whichever gives the best-confidence match. Its offset must
-    follow session_merge.py's convention (secondary_elapsed = primary_elapsed
+    follow openlap/telemetry/session_merge.py's convention (secondary_elapsed = primary_elapsed
     + offset) — the OPPOSITE argument order from _correlate()'s own
     (vid_sig, tel_sig) usage elsewhere in this file, verified empirically
     during implementation.
@@ -225,7 +225,7 @@ class TestCorrelateChannels:
         """channel_values: any of rpm=, speed=, gforce_x=, gforce_y=, alt=
         as arrays of length n; anything not passed stays at the DataPoint
         default (0.0), same "absent channel" convention the loaders use."""
-        from data_model import DataPoint, Session
+        from openlap.telemetry.data_model import DataPoint, Session
         pts = [
             DataPoint(
                 record=i, time=None, lat=0.0, lon=0.0,
@@ -263,7 +263,7 @@ class TestCorrelateChannels:
         return primary, secondary
 
     def test_recovers_known_offset_via_rpm(self, monkeypatch):
-        import auto_sync
+        from openlap.telemetry import auto_sync
 
         fps = 5.0
         n = int(60.0 * fps)
@@ -290,7 +290,7 @@ class TestCorrelateChannels:
     def test_falls_back_to_speed_when_no_rpm_data(self, monkeypatch):
         # Neither file has RPM (e.g. a GPS-only logger paired with another
         # GPS-only logger) — correlation should still succeed via Speed.
-        import auto_sync
+        from openlap.telemetry import auto_sync
 
         fps = 5.0
         n = int(60.0 * fps)
@@ -316,7 +316,7 @@ class TestCorrelateChannels:
         # RPM is tried before Speed (see _CORRELATION_CANDIDATES order) — if
         # RPM alone already clears MIN_CONFIDENCE, it should win even though
         # a (noisier) Speed signal is also present on both sides.
-        import auto_sync
+        from openlap.telemetry import auto_sync
 
         fps = 5.0
         n = int(60.0 * fps)
@@ -339,7 +339,7 @@ class TestCorrelateChannels:
         assert channel == 'RPM'
 
     def test_no_usable_channel_returns_zero_confidence(self, monkeypatch):
-        import auto_sync
+        from openlap.telemetry import auto_sync
         sessions = {
             '/primary.ld':    self._fake_session(0.2, 50),  # every channel absent/flat
             '/secondary.csv': self._fake_session(0.2, 50),
@@ -365,7 +365,7 @@ def test_video_gap_seconds_ignores_sub_threshold_chapter_gaps(monkeypatch, tag_g
     from datetime import datetime, timezone, timedelta
     t0 = datetime(2026, 8, 20, 11, 42, 15, tzinfo=timezone.utc)
     cts = {'a.mp4': t0, 'b.mp4': t0 + timedelta(seconds=409.376 + tag_gap_s)}
-    monkeypatch.setattr('auto_sync._probe_creation_time', lambda path: cts[path])
+    monkeypatch.setattr('openlap.telemetry.auto_sync._probe_creation_time', lambda path: cts[path])
     assert _video_gap_seconds('a.mp4', prev_duration=409.376, cur_path='b.mp4') == 0.0
 
 
@@ -374,14 +374,14 @@ def test_video_gap_seconds_keeps_real_recording_stops(monkeypatch):
     t0 = datetime(2026, 8, 20, 11, 42, 15, tzinfo=timezone.utc)
     real_gap = 5.88   # a genuine stop/restart, from the same real session
     cts = {'a.mp4': t0, 'b.mp4': t0 + timedelta(seconds=250.1 + real_gap)}
-    monkeypatch.setattr('auto_sync._probe_creation_time', lambda path: cts[path])
+    monkeypatch.setattr('openlap.telemetry.auto_sync._probe_creation_time', lambda path: cts[path])
     assert _video_gap_seconds('a.mp4', prev_duration=250.1, cur_path='b.mp4') == pytest.approx(real_gap)
 
 
 def test_min_segment_gap_threshold_sits_between_tag_noise_and_a_real_stop():
     """The boundary itself: chapter tags are off by ~1-2 s, a driver stopping
     and restarting the camera is many seconds. 3 s separates the two."""
-    from auto_sync import MIN_SEGMENT_GAP_S
+    from openlap.telemetry.auto_sync import MIN_SEGMENT_GAP_S
     assert 2.0 < MIN_SEGMENT_GAP_S <= 5.0
 
 
@@ -428,7 +428,7 @@ class TestUnprobeableClipDoesNotShiftLaterClips:
 
     @staticmethod
     def _run_with(monkeypatch, failing, n_clips=3):
-        import auto_sync as a
+        from openlap.telemetry import auto_sync as a
         seen = []
 
         def fake_probe(path):
@@ -467,7 +467,7 @@ class TestUnprobeableClipDoesNotShiftLaterClips:
         assert decoded == ['clip1.mp4', 'clip2.mp4', 'clip3.mp4']
 
     def test_a_clip_ffmpeg_cannot_open_also_stops_the_run(self, monkeypatch):
-        import auto_sync as a
+        from openlap.telemetry import auto_sync as a
         attempts = []
 
         def fake_popen(cmd, **kwargs):
@@ -533,14 +533,14 @@ class TestPeakMargin:
         return tel + rng.normal(0, 0.01, n), tel
 
     def test_a_unique_event_has_a_wide_margin(self):
-        from auto_sync import _correlate_full, MIN_PEAK_MARGIN
+        from openlap.telemetry.auto_sync import _correlate_full, MIN_PEAK_MARGIN
         vid, tel = self._unique_event_signals()
         offset, conf, margin = _correlate_full(vid, tel, self.FPS, 120.0)
         assert offset == pytest.approx(5.0, abs=0.3)
         assert margin > MIN_PEAK_MARGIN
 
     def test_a_lap_periodic_signal_has_a_narrow_margin(self):
-        from auto_sync import _correlate_full, MIN_PEAK_MARGIN
+        from openlap.telemetry.auto_sync import _correlate_full, MIN_PEAK_MARGIN
         vid, tel = self._lap_periodic_signals()
         _offset, conf, margin = _correlate_full(vid, tel, self.FPS, 120.0)
         # Confidence alone is happy; the margin is what notices the rivals.
@@ -549,7 +549,7 @@ class TestPeakMargin:
 
     def test_correlate_still_returns_two_values(self):
         """Kept as a wrapper so existing callers and tests are unaffected."""
-        from auto_sync import _correlate
+        from openlap.telemetry.auto_sync import _correlate
         vid, tel = self._unique_event_signals()
         offset, conf = _correlate(vid, tel, self.FPS, 120.0)
         assert offset == pytest.approx(5.0, abs=0.3)
@@ -557,7 +557,7 @@ class TestPeakMargin:
 
     def test_margin_is_infinite_when_nothing_competes(self):
         """A search window too narrow to hold a rival must not divide by zero."""
-        from auto_sync import _correlate_full
+        from openlap.telemetry.auto_sync import _correlate_full
         vid, tel = self._unique_event_signals()
         _o, _c, margin = _correlate_full(vid, tel, self.FPS, 1.0)
         assert margin == float('inf')
@@ -570,7 +570,7 @@ class TestAmbiguousMatchIsRejected:
 
     @staticmethod
     def _run(monkeypatch, margin, conf=9.0):
-        import auto_sync as a
+        from openlap.telemetry import auto_sync as a
         monkeypatch.setattr(a, '_load_telemetry', lambda *args, **kw: np.zeros(50))
         monkeypatch.setattr(a, '_probe_video',
                             lambda p: {'fps': 5.0, 'width': 320, 'height': 240,
@@ -591,13 +591,13 @@ class TestAmbiguousMatchIsRejected:
         return a.run_auto_sync('s.csv', ['clip.mp4'], 'RaceBox')
 
     def test_high_confidence_but_ambiguous_is_refused(self, monkeypatch):
-        from auto_sync import MIN_PEAK_MARGIN
+        from openlap.telemetry.auto_sync import MIN_PEAK_MARGIN
         offset, conf = self._run(monkeypatch, margin=MIN_PEAK_MARGIN - 0.05)
         assert offset is None
         assert conf > 0        # the score is still reported back to the UI
 
     def test_high_confidence_and_a_clear_winner_is_accepted(self, monkeypatch):
-        from auto_sync import MIN_PEAK_MARGIN
+        from openlap.telemetry.auto_sync import MIN_PEAK_MARGIN
         offset, _conf = self._run(monkeypatch, margin=MIN_PEAK_MARGIN + 0.5)
         assert offset == pytest.approx(42.0)
 
@@ -608,7 +608,7 @@ class TestCorrelateChannelsRejectsAmbiguity:
     video sync rejects such matches (MIN_PEAK_MARGIN) and so must this."""
 
     def test_perfectly_periodic_signal_is_rejected(self, monkeypatch):
-        import auto_sync
+        from openlap.telemetry import auto_sync
         fps, lap_s = 5.0, 20.0
         t = np.arange(int(200 * fps)) / fps
         lap = 100 + 40 * np.sin(2 * np.pi * t / lap_s) + 15 * np.sin(6 * np.pi * t / lap_s)
@@ -641,7 +641,7 @@ class TestAudioOffset:
         return env
 
     def _run(self, monkeypatch, primary, secondary):
-        import auto_sync
+        from openlap.telemetry import auto_sync
         envs = {'main': primary, 'cam2': secondary}
         monkeypatch.setattr(auto_sync, '_audio_envelope', lambda paths, rate=100.0: envs[paths[0]])
         return auto_sync.audio_offset(['main'], ['cam2'])

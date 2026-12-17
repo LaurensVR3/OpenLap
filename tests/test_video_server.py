@@ -21,11 +21,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-# Mock webview before importing webview_api (it needs a display to initialise)
-if 'webview' not in sys.modules:
-    sys.modules['webview'] = MagicMock()
-
-from api_common import (
+from openlap.api.common import (
     _VideoFileHandler, _ALLOWED_MEDIA_EXTENSIONS, _ThreadingHTTPServer,
     _register_known_video_path,
 )

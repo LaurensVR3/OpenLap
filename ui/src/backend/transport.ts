@@ -4,7 +4,7 @@
  *  - In the app (Tauri): `py_call` through the Rust shell, which passes the
  *    call to the backend over its stdio; events arrive as the Tauri event
  *    `openlap`, the backend's state as `backend-status`.
- *  - In a browser during development (`npm run dev` + `python main.py
+ *  - In a browser during development (`npm run dev` + `python -m openlap
  *    --serve-http`): the same calls over HTTP, events over Server-Sent Events.
  *  - In tests: whatever setTransport() installs.
  */

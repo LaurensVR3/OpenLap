@@ -1,5 +1,5 @@
 """
-Tests for racebox_downloader.py: path safety of scraped session ids, and the
+Tests for openlap/online/racebox_downloader.py: path safety of scraped session ids, and the
 login / list / export flow against a fake racebox.pro window.
 
 session.source_id is parsed straight out of a scraped <a href> from
@@ -14,8 +14,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-import racebox_downloader as rd
-from racebox_downloader import (RaceBoxError, RaceBoxSource, RemoteSession,
+from openlap.online import racebox_downloader as rd
+from openlap.online.racebox_downloader import (RaceBoxError, RaceBoxSource, RemoteSession,
                                 _sanitize_source_id, already_downloaded,
                                 dest_path, parse_session_row)
 

@@ -1,12 +1,12 @@
 """
-Tests for weather.py's pure logic (compass conversion, WMO code mapping,
+Tests for openlap/online/weather.py's pure logic (compass conversion, WMO code mapping,
 hourly-data formatting). Network calls are mocked — these tests never hit
 the real Open-Meteo API.
 """
 from unittest.mock import patch
 import pytest
 
-from weather import _compass, _format, _WMO, fetch_weather
+from openlap.online.weather import _compass, _format, _WMO, fetch_weather
 
 
 class TestCompass:
@@ -82,7 +82,7 @@ class TestFormat:
 
 class TestFetchWeather:
     def test_missing_coordinates_returns_empty_without_network_call(self):
-        with patch('weather._fetch_hourly') as mock_fetch:
+        with patch('openlap.online.weather._fetch_hourly') as mock_fetch:
             result = fetch_weather(0, 0, '2024-06-15T12:00:00Z')
         mock_fetch.assert_not_called()
         assert result == ('', '')
@@ -94,21 +94,21 @@ class TestFetchWeather:
         assert fetch_weather(45.0, 6.0, 'not-a-date') == ('', '')
 
     def test_uses_cache_when_available(self, tmp_path, monkeypatch):
-        import weather
+        from openlap.online import weather
         monkeypatch.setattr(weather, 'CACHE_FILE', tmp_path / 'weather_cache.json')
         cached_hourly = {
             'temperature_2m': [22.0] * 24, 'weathercode': [0] * 24,
             'windspeed_10m': [8.0] * 24, 'winddirection_10m': [180.0] * 24,
         }
-        with patch('weather._fetch_hourly') as mock_fetch:
+        with patch('openlap.online.weather._fetch_hourly') as mock_fetch:
             weather._save_cache({'45.0,6.0,2024-06-15': cached_hourly})
             result = fetch_weather(45.0, 6.0, '2024-06-15T12:00:00Z')
         mock_fetch.assert_not_called()
         assert result == ('22°C  Clear sky', 'S  8 km/h')
 
     def test_network_failure_returns_empty(self, tmp_path, monkeypatch):
-        import weather
+        from openlap.online import weather
         monkeypatch.setattr(weather, 'CACHE_FILE', tmp_path / 'weather_cache.json')
-        with patch('weather._fetch_hourly', return_value={}):
+        with patch('openlap.online.weather._fetch_hourly', return_value={}):
             result = fetch_weather(45.0, 6.0, '2024-06-15T12:00:00Z')
         assert result == ('', '')

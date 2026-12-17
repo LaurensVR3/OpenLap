@@ -1,5 +1,5 @@
 import pytest
-from units import kmh_to_unit, unit_label, resolve_speed_unit, dial_ceiling
+from openlap.units import kmh_to_unit, unit_label, resolve_speed_unit, dial_ceiling
 
 
 def test_kmh_to_unit_kmh_identity():

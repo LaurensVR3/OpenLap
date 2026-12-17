@@ -1,4 +1,4 @@
-"""The build-verification tooling: self_test.py (the app's --self-test mode)
+"""The build-verification tooling: openlap/self_test.py (the app's --self-test mode)
 and scripts/smoke_test_build.py / scripts/check_build_deps.py that drive it
 from CI. Releases through 0.3.3 shipped without scipy and requests because
 nothing checked the packaged build could import what it needs."""
@@ -6,7 +6,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-import self_test
+from openlap import self_test
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -31,7 +31,7 @@ def _run_self_test(tmp_path, modules):
 
 
 def _built_export_page(tmp_path, monkeypatch):
-    import canvas_export
+    from openlap.export import canvas_export
     page = tmp_path / 'export_page'
     (page / 'assets').mkdir(parents=True)
     (page / 'export.html').write_text('<!DOCTYPE html>')
@@ -41,7 +41,7 @@ def _built_export_page(tmp_path, monkeypatch):
 
 def test_self_test_passes_for_importable_modules(tmp_path, monkeypatch):
     _built_export_page(tmp_path, monkeypatch)
-    code, report = _run_self_test(tmp_path, ['json', 'units', 'canvas_export'])
+    code, report = _run_self_test(tmp_path, ['json', 'openlap.units', 'openlap.export.canvas_export'])
     assert code == 0 and report['ok'] is True
     assert report['failed_imports'] == {}
     assert report['export_page']['missing'] == []
@@ -55,7 +55,7 @@ def test_self_test_names_the_module_that_failed(tmp_path):
 
 
 def test_self_test_fails_when_an_export_page_script_is_not_bundled(tmp_path, monkeypatch):
-    import canvas_export
+    from openlap.export import canvas_export
     monkeypatch.setattr(canvas_export, 'EXPORT_PAGE', str(tmp_path / 'nowhere'))
     code, report = _run_self_test(tmp_path, ['json'])
     assert code == 1
@@ -70,15 +70,16 @@ def test_self_test_without_report_path_is_a_usage_error():
 
 def test_module_list_covers_every_source_module():
     mods = smoke_test_build.first_party_modules()
-    assert 'main' not in mods                     # the entry point itself
-    assert {'auto_sync', 'webview_api', 'self_test', 'canvas_export'} <= set(mods)
+    assert 'openlap.__main__' not in mods         # the entry point itself
+    assert {'openlap', 'openlap.self_test', 'openlap.api', 'openlap.api.backend',
+            'openlap.telemetry.auto_sync', 'openlap.export.canvas_export'} <= set(mods)
 
 
 def test_dependency_modules_use_import_names_not_distribution_names():
     mods = smoke_test_build.dependency_modules([])
-    # Pillow and pywebview import under different names.
-    assert {'PIL', 'webview', 'scipy', 'numpy'} <= set(mods)
-    assert 'pywebview' not in mods and 'mpl_toolkits' not in mods
+    # Pillow imports under a different name.
+    assert {'PIL', 'scipy', 'numpy'} <= set(mods)
+    assert 'Pillow' not in mods and 'mpl_toolkits' not in mods
 
 
 def test_dependency_modules_include_requested_extras():
@@ -131,7 +132,7 @@ def test_real_pyproject_is_satisfied_in_dev_env():
 
 def test_write_json_atomic_never_leaves_a_half_written_file(tmp_path, monkeypatch):
     import json
-    from utils import write_json_atomic
+    from openlap.utils import write_json_atomic
     target = tmp_path / 'cache.json'
     write_json_atomic(target, {'a': 1})
 

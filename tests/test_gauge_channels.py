@@ -1,5 +1,5 @@
 import pytest
-from gauge_channels import (
+from openlap.export.gauge_channels import (
     gauge_data, dummy_gauge_data, build_multi_data, GAUGE_TYPES,
     GAUGE_CHANNELS,
 )
@@ -112,7 +112,7 @@ def test_dummy_gauge_data_speed_unit():
     assert all(v <= result['max_val'] + 1e-6 for v in result['history_vals'])
 
 
-# ── Dynamic/arbitrary channel fallback (see channel_discovery.py) ─────────────
+# ── Dynamic/arbitrary channel fallback (see openlap/telemetry/channel_discovery.py) ─────────────
 
 def test_gauge_data_unknown_channel_reads_own_key():
     history = [{'Coolant Temperature': 80.0}, {'Coolant Temperature': 90.0}]
@@ -140,7 +140,7 @@ def test_gauge_data_unknown_channel_uses_session_wide_range():
 
 def test_multi_line_keeps_dynamic_channels():
     """Export used to drop any Multi-Line channel outside the fixed set."""
-    from gauge_channels import build_multi_data
+    from openlap.export.gauge_channels import build_multi_data
     hist = [{'speed': 100.0, 'gy': 0.5, 'Water Temp': 88.0}] * 3
     data = build_multi_data(['speed', 'Water Temp'], hist,
                             extra_meta={'Water Temp': {'label': 'Water Temp', 'unit': 'C',
@@ -151,7 +151,7 @@ def test_multi_line_keeps_dynamic_channels():
 
 
 def test_history_is_resampled_to_a_fixed_count_keeping_the_newest():
-    from gauge_channels import HISTORY_POINTS, resample_history
+    from openlap.export.gauge_channels import HISTORY_POINTS, resample_history
     hist = list(range(500))
     out = resample_history(hist)
     assert len(out) == HISTORY_POINTS and out[-1] == 499 and out[0] == 0

@@ -13,7 +13,7 @@ import urllib.request
 import numpy as np
 import pytest
 
-import canvas_export
+from openlap.export import canvas_export
 
 
 def _encode_runs(px: np.ndarray) -> np.ndarray:
@@ -49,6 +49,8 @@ class FakePage:
         while not self.stop:
             with urllib.request.urlopen(f'{self.base}/next?t={self.token}', timeout=30) as r:
                 msg = json.loads(r.read())
+            if self.stop:              # stopped while waiting: draw nothing
+                return
             if msg.get('idle'):
                 continue
             if msg.get('job'):
@@ -97,7 +99,7 @@ def renderer():
 
 
 def _ctx():
-    from overlay_worker import atlas_layout
+    from openlap.export.overlay_worker import atlas_layout
     layout = {'theme': 'Dark', 'gauges': [
         {'type': 'Numeric', 'channel': 'speed', 'x': 0.0, 'y': 0.0, 'w': 0.2, 'h': 0.2},
         {'type': 'Info', 'x': 0.5, 'y': 0.5, 'w': 0.2, 'h': 0.2},

@@ -1,8 +1,7 @@
 /**
  * The overlay's gauges: the list (select, show/hide, draw order), adding
  * one, and the selected gauge's settings (type, channel, position, and
- * what its type has of its own). Ported from the 0.x editor's sidebar and
- * editor_props.js.
+ * what its type has of its own).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';

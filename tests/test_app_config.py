@@ -2,7 +2,7 @@ import json
 import pytest
 from dataclasses import asdict
 
-from app_config import (
+from openlap.app_config import (
     AppConfig, OverlayLayout,
     overlay_from_dict, _from_dict,
 )
@@ -79,7 +79,7 @@ def test_speed_unit_preserved(tmp_config_dir):
 
 
 def test_speed_unit_missing_key_defaults_to_auto(tmp_config_dir):
-    import app_config
+    from openlap import app_config
     app_config.CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
     app_config.CONFIG_FILE.write_text(json.dumps({'telemetry_path': '/x'}))
     loaded = AppConfig.load()
@@ -104,7 +104,7 @@ def test_load_missing_file_returns_defaults(tmp_config_dir):
 
 
 def test_load_corrupt_file_returns_defaults(tmp_config_dir):
-    import app_config
+    from openlap import app_config
     app_config.CONFIG_FILE.write_text("not valid json")
     loaded = AppConfig.load()
     assert loaded.telemetry_path == ""
@@ -207,7 +207,7 @@ def test_save_is_atomic_no_leftover_tmp_file(tmp_config_dir):
     cfg.telemetry_path = '/atomic/path'
     cfg.save()
 
-    import app_config
+    from openlap import app_config
     tmp_files = list(app_config.CONFIG_FILE.parent.glob('*.tmp-*'))
     assert tmp_files == []
 
@@ -217,14 +217,14 @@ def test_save_atomic_content_correct_after_save(tmp_config_dir):
     cfg.telemetry_path = '/atomic/path2'
     cfg.save()
 
-    import app_config
+    from openlap import app_config
     with open(app_config.CONFIG_FILE, 'r', encoding='utf-8') as f:
         data = json.load(f)
     assert data['telemetry_path'] == '/atomic/path2'
 
 
 def test_save_creates_backup_of_previous_version(tmp_config_dir):
-    import app_config
+    from openlap import app_config
 
     cfg = AppConfig()
     cfg.telemetry_path = '/first'
@@ -244,7 +244,7 @@ def test_save_creates_backup_of_previous_version(tmp_config_dir):
 
 def test_concurrent_save_does_not_corrupt_file(tmp_config_dir):
     import threading
-    import app_config
+    from openlap import app_config
 
     def _save_with(path_value):
         cfg = AppConfig()
@@ -270,7 +270,7 @@ def test_concurrent_save_does_not_corrupt_file(tmp_config_dir):
 # ── Load recovers from backup when the primary file is corrupt ────────────────
 
 def test_load_recovers_from_backup_when_primary_corrupt(tmp_config_dir):
-    import app_config
+    from openlap import app_config
 
     cfg = AppConfig()
     cfg.telemetry_path = '/good-backup-value'

@@ -1,12 +1,12 @@
 """
-Tests for track_map_cache.py's pure logic: haversine distance, centroid,
+Tests for openlap/online/track_map_cache.py's pure logic: haversine distance, centroid,
 downsampling, and auto_select's 3km match threshold. Network (Overpass) and
 disk-cache I/O are mocked/redirected — these tests never hit the real API.
 """
 import math
 import pytest
 
-from track_map_cache import _haversine_m, _centroid, _downsample, auto_select, _osm_label
+from openlap.online.track_map_cache import _haversine_m, _centroid, _downsample, auto_select, _osm_label
 
 
 class TestHaversine:

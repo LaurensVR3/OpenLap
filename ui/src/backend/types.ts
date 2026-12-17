@@ -1,5 +1,5 @@
 /**
- * Shapes of what the backend returns (webview_api.WebviewAPI and its
+ * Shapes of what the backend returns (openlap.api.backend.BackendAPI and its
  * mixins). Kept to what the UI reads; fields the UI does not use are
  * allowed through as unknown.
  */

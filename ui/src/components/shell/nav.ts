@@ -7,7 +7,7 @@ export interface NavItem {
   shortcut: string;
 }
 
-/** The four tabs of OpenLap 2.0, in order (Ctrl+1 … Ctrl+4). */
+/** The four tabs of OpenLap, in order (Ctrl+1 … Ctrl+4). */
 export const NAV: NavItem[] = [
   { to: '/data', labelKey: 'nav.data', icon: Database, shortcut: '1' },
   { to: '/telemetry', labelKey: 'nav.telemetry', icon: ChartSpline, shortcut: '2' },
