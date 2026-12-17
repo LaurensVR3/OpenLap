@@ -93,10 +93,8 @@ jobs:
 
       # A real one-second export inside the packaged build: the hidden
       # export window draws the gauges, the bundled FFmpeg encodes them.
-      # Needs WebView2 on the runner, so it reports without blocking the
-      # release until it has been seen passing there.
+      # A failure stops the release. Needs WebView2, which the runner has.
       - name: Export test packaged build
-        continue-on-error: true
         run: python scripts/smoke_test_build.py --export -- dist\app\OpenLap.exe
         shell: pwsh
 
