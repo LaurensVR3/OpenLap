@@ -16,23 +16,23 @@ Point it at your telemetry files and a folder of race videos, and it matches ses
 
 <p align="center">
   <a href="https://github.com/LaurensVR3/OpenLap/releases/tag/v0.4.1"><img src="docs/readme/download-stable.svg" alt="Download OpenLap 0.4.1, the stable version" width="49%"></a>
-  <a href="https://github.com/LaurensVR3/OpenLap/releases/tag/v1.0.0-dev"><img src="docs/readme/download-preview.svg" alt="Download OpenLap 1.0.0-dev, the test version" width="49%"></a>
+  <a href="https://github.com/LaurensVR3/OpenLap/releases/tag/v1.0.1-dev"><img src="docs/readme/download-preview.svg" alt="Download OpenLap 1.0.1-dev, the test version" width="49%"></a>
 </p>
 
-| | 0.4.1 (stable) | 1.0.0-dev (test version) |
+| | 0.4.1 (stable) | 1.0.1-dev (test version) |
 |---|---|---|
 | **Choose it if** | you want the version that has been used the longest | you want to try the new app and help improve it |
-| **Installer** | [OpenLap-Setup-0.4.1.exe](https://github.com/LaurensVR3/OpenLap/releases/download/v0.4.1/OpenLap-Setup-0.4.1.exe) | [OpenLap-Setup-1.0.0-dev.exe](https://github.com/LaurensVR3/OpenLap/releases/download/v1.0.0-dev/OpenLap-Setup-1.0.0-dev.exe) |
-| **No install (zip)** | [OpenLap-v0.4.1-windows.zip](https://github.com/LaurensVR3/OpenLap/releases/download/v0.4.1/OpenLap-v0.4.1-windows.zip) | [OpenLap-v1.0.0-dev-windows.zip](https://github.com/LaurensVR3/OpenLap/releases/download/v1.0.0-dev/OpenLap-v1.0.0-dev-windows.zip) |
+| **Installer** | [OpenLap-Setup-0.4.1.exe](https://github.com/LaurensVR3/OpenLap/releases/download/v0.4.1/OpenLap-Setup-0.4.1.exe) | [OpenLap-Setup-1.0.1-dev.exe](https://github.com/LaurensVR3/OpenLap/releases/download/v1.0.1-dev/OpenLap-Setup-1.0.1-dev.exe) |
+| **No install (zip)** | [OpenLap-v0.4.1-windows.zip](https://github.com/LaurensVR3/OpenLap/releases/download/v0.4.1/OpenLap-v0.4.1-windows.zip) | [OpenLap-v1.0.1-dev-windows.zip](https://github.com/LaurensVR3/OpenLap/releases/download/v1.0.1-dev/OpenLap-v1.0.1-dev-windows.zip) |
 
 > [!IMPORTANT]
-> **Trying 1.0.0-dev?** Its installer replaces 0.4.1, and both versions share their settings. Back up the folder `%USERPROFILE%\.openlap` first if you may want to go back.
+> **Trying 1.0.1-dev?** Its installer replaces 0.4.1, and both versions share their settings. Back up the folder `%USERPROFILE%\.openlap` first if you may want to go back.
 >
-> Found a bug or missing something? [Tell us in an issue](https://github.com/LaurensVR3/OpenLap/issues/new) and mention that you use 1.0.0-dev.
+> Found a bug or missing something? [Tell us in an issue](https://github.com/LaurensVR3/OpenLap/issues/new) and mention that you use 1.0.1-dev.
 
-**The new look of 1.0.0-dev:** the Telemetry page, comparing two laps at the same place on track
+**The new look of 1.0.1-dev:** the Telemetry page, comparing two laps at the same place on track
 
-<a href="https://github.com/LaurensVR3/OpenLap/releases/tag/v1.0.0-dev"><img src="docs/readme/telemetry.webp" alt="Telemetry in OpenLap 1.0.0-dev: two laps' videos side by side, with gauges, lap and sector times, speed and G-force traces and a track map of time gained and lost" width="100%"></a>
+<a href="https://github.com/LaurensVR3/OpenLap/releases/tag/v1.0.1-dev"><img src="docs/readme/telemetry.webp" alt="Telemetry in OpenLap 1.0.1-dev: two laps' videos side by side, with gauges, lap and sector times, speed and G-force traces and a track map of time gained and lost" width="100%"></a>
 
 The [1.0 README](https://github.com/LaurensVR3/OpenLap/blob/release/1.0/README.md) has more pictures and the setup steps for the new app. The rest of this page is about 0.4.1.
 
