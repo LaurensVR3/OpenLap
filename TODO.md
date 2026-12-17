@@ -107,7 +107,7 @@ Tauri 2 shell + React UI over the same Python backend (2026-12-16).
 - [x] Settings: folders, auto-sync, export quality, RaceBox, AIM reader, updates.
 - [x] Packaging: `scripts/build_app.py` → `dist/app` (app + PyInstaller backend in `resources/backend`); passes `smoke_test_build.py` with `--export`; release workflow and installer build from it.
 - [ ] **Releases** — `v1.0.0-dev` first, for feedback, then `v1.0.0-rc1`, then `v1.0.0`. A tag with a `-` is published as a pre-release. `openlap/_version.py`, `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `Cargo.lock` and `tauri.conf.json` must carry the tag's version.
-- [ ] **Export test in CI** — once the export smoke test has been seen passing on the GitHub runner, make it blocking in `release.yml`.
+- [x] **Export test in CI** — passed on the GitHub runner for v1.0.0-dev; a failing export now stops the release (`release.yml`).
 - [ ] **macOS / Linux packages** — `build_app.py` lays out the Windows folder; a macOS `.app` needs the backend in `Contents/Resources/resources/backend` and signing.
-- [ ] **Screenshots** in `docs/` still show 0.x.
+- [x] **Screenshots** — `docs/readme/` shows 1.0; the README's setup steps follow the new app.
 - [x] **Cutover** (2026-12-17) — the old UI (`frontend/`), the pywebview shell and the legacy shim are gone; the Python backend is the `openlap/` package, packaging lives in `bundle/`. Older entries above name files by their 0.x paths.

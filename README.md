@@ -54,73 +54,78 @@ OpenLap starts automatically at the end of the wizard, and you'll find it afterw
 >
 > OpenLap uses Microsoft Edge WebView2, which Windows 10 and 11 already have. Upgrading from 0.x? The installer replaces it in place; your settings, presets, sync offsets and export queue (in `%USERPROFILE%\.openlap`) carry over.
 
-**4. Set up your folders (Settings tab)**
+**4. Choose your folders**
 
-When the app opens, go to the **Settings tab first** and tell it where your files live:
+The first time, OpenLap asks where your sessions are. You can change this later under **Settings → Folders**:
 
-- **RaceBox folder** — the folder where your RaceBox `.csv` files are stored
-- **AIM folder** — the folder containing your AIM `.xrk` / `.xrz` / `.drk` files
-- **MoTeC folder** — the folder containing your MoTeC `.ld` files
-- **GPX folder** — the folder containing your `.gpx` files
-- **VBOX folder** — the folder containing your Racelogic `.vbo` files
-- **Unipro folder** — the folder containing your Unipro `.tsv` (preferred) or `.uni` files
-- **Video folder** — the folder where your race videos are stored
-- **Export folder** — where finished videos will be saved
+- **Telemetry**: your logger's files, in any supported format. Subfolders are included
+- **Videos**: your onboard footage. Videos are matched to sessions by their time
+- **Exports**: where finished videos are saved
 
-You only need to fill in the sources you actually use.
+Do you keep each logger's files in a different place? **Add folders per device…** gives every source its own folder.
 
-**First-time setup for AIM users:** click **Download DLL** in the AIM section. This fetches the conversion library that reads `.xrk` files. You only need to do this once.
+> **AIM:** click **Download AIM's reader** under **Settings → Devices and cloud**, once, to read `.xrk` files.
+>
+> **RaceBox cloud:** click **Download new sessions** in the same place. The first time, a racebox.pro window opens to log in.
 
-**First-time setup for RaceBox cloud users:** click **Download Login Component**, wait for it to finish, then click **Check Auth** and log in with your RaceBox account.
+**5. Find your session (Data Management)**
 
-**5. Scan your sessions (Data tab)**
+OpenLap looks for new sessions when it starts; **Scan** looks again. Sessions are grouped by day, and the **Video** column shows where each one stands:
 
-Go to the **Data tab**. Sessions are scanned automatically on startup — they will appear grouped by date. If nothing shows up, click **Scan**.
+| Status | Meaning |
+|---|---|
+| **Synced** | You set or confirmed the sync |
+| **Auto** | Found by auto-sync. Check it and confirm |
+| **Camera clock** | Telemetry from the video itself (GoPro): always in sync |
+| **Not synced** | There is a video, but no sync yet |
+| **Auto failed** | Auto-sync found no confident match: sync it by hand |
+| **Check** | The video changed since you synced it: check it again |
+| **No video** | No video matched. Use **Choose its video…** in the session's Overview |
 
-Each session shows its laps and whether a matching video was found:
-- `✓ user` — sync confirmed, ready to export
-- `~ auto` — sync detected automatically (blue); scrub to verify, click **Confirm** to lock it in
-- `≈ unset` — no sync offset set yet; use the Align Video panel to set it manually
-- `no vid` — no matching video found; click **Browse for video…** to link one manually
+**6. Sync the video**
 
-**6. Set the sync offset**
+Syncing tells OpenLap where lap 1 starts in the video. Without it, the gauges do not match the picture.
 
-The sync offset tells OpenLap exactly where in the video the lap timer starts. Without it, gauges will be out of step with the footage.
+- **Automatically:** turn on **Settings → Syncing → Sync videos automatically**. After each scan, OpenLap matches the video's motion to the telemetry's G-forces. GPX files have no measured G-forces, so sync those by hand.
+- **By hand:** open the session's **Video sync** tab, go to the frame where you cross the start/finish line to begin lap 1, and click **Lap 1 starts here** (or press **M**). The arrow keys step one frame.
 
-- **Auto-sync (recommended):** enable **Auto Sync** in Settings. After scanning, OpenLap cross-correlates video motion against G-force to detect the offset automatically. Works best with RaceBox, AIM, and MoTeC data. GPX files do not contain G-force, so auto-sync will not run for GPX sessions.
-- **Manual sync:** in the Data tab, select a session and use the **Align Video** panel. Scrub the video to the exact moment the lap timer starts, then click **Mark**.
+**7. Watch and compare (Telemetry)**
 
-**7. Edit the overlay (Overlay tab)**
+Click **Analyse** on a session. The video plays with its gauges, next to the lap times, traces and track map. Choose a **reference lap** at the top to see where you gain and lose time, and press **R** to watch that lap's video beside yours.
 
-Click **Open in Overlay →** on any session to jump to the editor.
+**8. Design the overlay (Video Workspace)**
 
-- Use the lap selector (◀ ▶ or dropdown) to switch between laps
-- Click **Add Gauge** to place a new element, then pick a **Gauge Type** (Dial, Bar, Numeric, Line, Multi-Line, Session Info, Circuit Map, etc.). For single-value types, a **Data Channel** dropdown appears below it — pick from the fixed channel set plus anything your telemetry file actually captured (e.g. ECU coolant temp, throttle position, gear paddle) and, if you've attached a secondary file, its channels too
-- Drag gauges to reposition; drag the corner handle to resize
-- Switch themes (Dark · Light · Colorful · Monochrome) using the theme picker
-- Save your layout as a named preset so you can reuse it
+Click **Overlay** on a session.
 
-**8. Export (Export tab)**
+- **Add gauge** places a new gauge. Drag it to move it, drag a handle to resize it
+- Select a gauge to change its type and what it shows, including any extra channels your logger recorded
+- Pick a **Theme**, and save your layout as a named overlay with the **…** menu
 
-Click **+ Export** on the lap or session you want, then go to the **Export tab**.
+**9. Export**
 
-- Choose scope: **This Lap**, **Fastest Lap**, **All Laps**, or **Full Session**
-- Choose encoder: OpenLap auto-detects your GPU (NVIDIA NVENC · AMD AMF · Intel QSV). If no GPU is found it falls back to CPU (libx264) — this is slower but always works
-- Click **Start Export**. Progress and a log are shown live. Finished videos are saved to your Export Folder.
+In the Video Workspace, open the **Export** tab, choose what to export (this lap, the fastest lap, every lap, a range of laps or the whole session) and click **Export now**. Use **Add to queue** to export several at once.
+
+Choose the video encoder and quality under **Settings → Export**. Graphics card encoders (NVIDIA, AMD, Intel) are much faster; H.264 (libx264) works on every computer.
 
 ---
 
 ## Preview
 
-**Sample output video** — Karting Haute Picardie Arvillers:
+**Telemetry**: your lap and the reference lap side by side, at the same place on track
+
+![Telemetry: two laps' videos side by side, with gauges, lap and sector times, speed and G-force traces and a track map of time gained and lost](docs/readme/telemetry.webp)
+
+**Video Workspace**: design the overlay on your own video
+
+![Video Workspace: gauges on a karting video, with the speed dial selected and its settings beside it](docs/readme/video-workspace.webp)
+
+| Data Management (light theme) | Export |
+|---|---|
+| ![Data Management: sessions grouped by day with best laps and sync status, and the chosen session's lap times and track](docs/readme/data-management.webp) | ![Export: a lap in the export queue, beside the video it comes from](docs/readme/export.webp) |
+
+**Sample output video** (made with an earlier version), Karting Haute Picardie Arvillers:
 
 [![OpenLap telemetry overlay on karting video — speed, RPM, G-force, circuit map gauges](https://img.youtube.com/vi/gsKdIWs6FvM/maxresdefault.jpg)](https://youtu.be/gsKdIWs6FvM)
-
-### Screenshots
-
-| Data tab | Overlay tab | Export tab | Settings tab |
-|---|---|---|---|
-| ![Data tab — session list with lap times and sync status](docs/screenshot_data.png) | ![Overlay tab — live video preview with gauge editor](docs/screenshot_overlay.png) | ![Export tab — encoder selection and progress log](docs/screenshot_export.png) | ![Settings tab — telemetry and video folder configuration](docs/screenshot_settings.png) |
 
 ---
 
@@ -140,7 +145,7 @@ Click **+ Export** on the lap or session you want, then go to the **Export tab**
 **Auto-sync did nothing / sync is wrong**
 - Auto-sync requires G-force data. GPX sessions do not have G-force — use manual sync instead
 - If confidence was too low the result is discarded. Sync by hand in the session's **Video sync** tab
-- A manually set offset (`✓ user`) is never overwritten by auto-sync
+- A manually set offset (**Synced**) is never overwritten by auto-sync
 
 **Secondary telemetry Auto-sync found no confident match**
 - This tries RPM, G-force, Speed, and Altitude in turn and keeps whichever matches best — if neither file has usable data for any of those (e.g. a very short test capture, or one file barely overlapping the other in time), there's nothing to correlate against. Set the offset manually instead
@@ -168,7 +173,7 @@ Click **+ Export** on the lap or session you want, then go to the **Export tab**
 - Laps timed at the start/finish line, between samples — within 1 ms of the logger's own best lap on average. GPX tracks, Unipro `.uni` files and GoPro GPS get laps found from the track itself
 - **Laps & sectors** — click on the track map (Data Management) to move the start/finish line or add sector lines; they apply to every session on that circuit and drive the Splits and Sector Bar gauges
 - **Auto-sync** (opt-in): cross-correlates video motion against G-force to detect the sync offset automatically after each scan — results appear as **Auto** and can be confirmed or fine-tuned in the session's Video sync tab
-- Frame-accurate manual sync: step the video by its real frame rate to where the lap timer starts, press **Mark** — saves as a **Synced** (your own) offset that auto-sync will never overwrite
+- Frame-accurate manual sync: step the video by its real frame rate to where lap 1 starts and press **Lap 1 starts here** — saves as a **Synced** (your own) offset that auto-sync will never overwrite
 - GoPro recordings with no logger become sessions of their own, already in sync
 - RaceBox cloud download directly from the app (requires a RaceBox account)
 - AIM `.xrk` / `.xrz` / `.drk` files are converted to CSV on first scan using the AIM MatLabXRK DLL
@@ -250,7 +255,7 @@ The fixed set, always available regardless of data source:
 | `delta_time` | Delta | s |
 | `gear` | Gear | — |
 
-Beyond this fixed set, OpenLap also discovers whatever else your file actually logged — MoTeC and AIM files in particular often carry dozens of extra CAN/ECU channels (coolant temp, throttle position, brake pressure, fuel pressure, and more). These show up automatically in the Overlay editor's Data Channel picker under "Session Channels," with a "Show all" toggle to reveal noisier diagnostic/state channels that are hidden by default.
+Beyond this fixed set, OpenLap also discovers whatever else your file actually logged — MoTeC and AIM files in particular often carry dozens of extra CAN/ECU channels (coolant temp, throttle position, brake pressure, fuel pressure, and more). These show up automatically in the Video Workspace, in a gauge's **Shows** list under "This session". Turn on **Include diagnostic channels** to see the noisier diagnostic and state channels too.
 
 ---
 
