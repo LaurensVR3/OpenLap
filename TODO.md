@@ -106,7 +106,7 @@ Tauri 2 shell + React UI over the same Python backend (2026-12-16).
 - [x] Video Workspace: overlay editor (drag, resize with snapping, undo/redo, presets, every gauge type's settings) over the player; export panel with the queue.
 - [x] Settings: folders, auto-sync, export quality, RaceBox, AIM reader, updates.
 - [x] Packaging: `scripts/build_app.py` → `dist/app` (app + PyInstaller backend in `resources/backend`); passes `smoke_test_build.py` with `--export`; release workflow and installer build from it.
-- [ ] **Releases** — `v1.0.0-dev` first, for feedback, then `v1.0.0-rc1`, then `v1.0.0`. A tag with a `-` is published as a pre-release. `openlap/_version.py`, `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `Cargo.lock` and `tauri.conf.json` must carry the tag's version.
+- [ ] **Releases** — `v1.0.0-dev` (2026-12-17), `v1.0.1-dev` (first fix). Next `v1.0.1-rc1`, then `v1.0.1`: the app offers only higher versions, so anything called 1.0.0 would no longer reach testers on 1.0.1-dev. A tag with a `-` is published as a pre-release. `openlap/_version.py`, `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `Cargo.lock` and `tauri.conf.json` must carry the tag's version.
 - [x] **Export test in CI** — passed on the GitHub runner for v1.0.0-dev; a failing export now stops the release (`release.yml`).
 - [ ] **macOS / Linux packages** — `build_app.py` lays out the Windows folder; a macOS `.app` needs the backend in `Contents/Resources/resources/backend` and signing.
 - [x] **Screenshots** — `docs/readme/` shows 1.0; the README's setup steps follow the new app.
