@@ -372,14 +372,16 @@ def make_http_server(api, port: int = 0):
             self.end_headers()
 
         def do_POST(self):
+            # Read the body even of a refused call: closing a connection with
+            # unread data resets it, and the client may never see the 403.
+            body_in = self.rfile.read(int(self.headers.get('Content-Length', '0')))
             if self.path != '/rpc' or self.headers.get('X-OpenLap') != '1':
                 self.send_response(403)
                 self.send_header('Content-Length', '0')
                 self.end_headers()
                 return
-            n = int(self.headers.get('Content-Length', '0'))
             try:
-                req = json.loads(self.rfile.read(n) or b'{}')
+                req = json.loads(body_in or b'{}')
                 fn = server_ref._method(req.get('method'))
                 if fn is None:
                     raise AttributeError(f"No such API method: {req.get('method')!r}")
