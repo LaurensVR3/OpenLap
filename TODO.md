@@ -94,9 +94,9 @@ Goal (2026-12-15): watching a lap with its telemetry inside OpenLap is good enou
 - [ ] **Distribution** — Chromium is no longer bundled (−390 MB): RaceBox login drives the installed Microsoft Edge, with Settings' one-off Chromium download as fallback. Left: ffmpeg/ffprobe are the 200 MB "full" builds each (an "essentials" build would halve them, once its encoders are checked: NVENC/QSV/AMF, x264/x265, ProRes); Windows-only releases (the macOS spec from PR #22 has no release job); unsigned installer triggers SmartScreen (needs a code-signing certificate).
 - [x] **Split the two largest files** — `webview_api.py` (2,480 lines) is now the core (window, config, overlay, export, video server: 350) plus one mixin per feature (`api_sessions`, `api_laps`, `api_sync`, `api_racebox`, `api_system`) and `api_common`; `editor.js` (2,530) lost its gauge property panel to `pages/editor_props.js` (2,110 + 460). The rest of `editor.js` shares one closure's state (layout, selection, live preview); splitting it further means passing that state around.
 
-## OpenLap 1.0 (branch `feature/openlap-2`)
+## OpenLap 1.0 (branch `release/1.0`)
 
-Planned as "2.0"; it will be released as 1.0.0, the next version after 0.4.1.
+Ships as 1.0.0, the next version after 0.4.1.
 
 Tauri 2 shell + React UI over the same Python backend (2026-12-16).
 

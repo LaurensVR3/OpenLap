@@ -1,10 +1,34 @@
 # OpenLap — Free Motorsport Telemetry Overlay Software
 
+<p align="center">
+  <img src="docs/readme/banner.svg" alt="OpenLap: your race video with live telemetry. Free and open source." width="100%">
+</p>
+
 **OpenLap** is a free, open-source desktop application that overlays telemetry data on racing video footage. It supports **RaceBox**, **AIM MyChron**, **MoTeC**, **GPX**, **VBOX** and **Unipro Laptimer** data sources, plus the GPS **GoPro** cameras record into their own video, and runs entirely on your PC — no subscription, no cloud, no fees.
 
 Point it at your telemetry files and a folder of race videos, and it matches sessions, syncs timing, and renders professional gauge overlays — all from a single window.
 
 > Licensed under the **GNU General Public License v3**. Free forever. Forks must stay open source.
+
+---
+
+## Download
+
+<p align="center">
+  <a href="https://github.com/LaurensVR3/OpenLap/releases/tag/v0.4.1"><img src="docs/readme/download-stable.svg" alt="Download OpenLap 0.4.1, the stable version" width="49%"></a>
+  <a href="https://github.com/LaurensVR3/OpenLap/releases/tag/v1.0.0-dev"><img src="docs/readme/download-preview.svg" alt="Download OpenLap 1.0.0-dev, the test version" width="49%"></a>
+</p>
+
+| | 0.4.1 (stable) | 1.0.0-dev (test version) |
+|---|---|---|
+| **Choose it if** | you want the version that has been used the longest | you want to try the new app and help improve it |
+| **Installer** | [OpenLap-Setup-0.4.1.exe](https://github.com/LaurensVR3/OpenLap/releases/download/v0.4.1/OpenLap-Setup-0.4.1.exe) | [OpenLap-Setup-1.0.0-dev.exe](https://github.com/LaurensVR3/OpenLap/releases/download/v1.0.0-dev/OpenLap-Setup-1.0.0-dev.exe) |
+| **No install (zip)** | [OpenLap-v0.4.1-windows.zip](https://github.com/LaurensVR3/OpenLap/releases/download/v0.4.1/OpenLap-v0.4.1-windows.zip) | [OpenLap-v1.0.0-dev-windows.zip](https://github.com/LaurensVR3/OpenLap/releases/download/v1.0.0-dev/OpenLap-v1.0.0-dev-windows.zip) |
+
+> [!IMPORTANT]
+> **Trying 1.0.0-dev?** Its installer replaces 0.4.1, and both versions share their settings. Back up the folder `%USERPROFILE%\.openlap` first if you may want to go back.
+>
+> Found a bug or missing something? [Tell us in an issue](https://github.com/LaurensVR3/OpenLap/issues/new) and mention that you use 1.0.0-dev.
 
 ---
 
@@ -14,7 +38,7 @@ No Python, no FFmpeg, no installation hassle. Everything is bundled.
 
 **1. Download**
 
-Go to **[Releases](https://github.com/LaurensVR3/OpenLap/releases/latest)** and download `OpenLap-Setup-<version>.exe`.
+Pick a version under **[Download](#download)** above and get its installer, `OpenLap-Setup-<version>.exe`.
 
 **2. Run the installer**
 
