@@ -52,11 +52,16 @@ AUTO_SYNC_WORKERS = 2   # concurrent ffmpeg decodes — kept modest, CPU-heavy w
 _META_VERSION = 3
 
 
-def _version_tuple(v: str) -> tuple:
-    """'v0.3.10' -> (0, 3, 10); anything after the numbers (e.g. '-dev') is ignored."""
-    import re as _re
-    m = _re.match(r'v?(\d+(?:\.\d+)*)', str(v).strip())
-    return tuple(int(x) for x in m.group(1).split('.')) if m else ()
+def _version_key(v: str) -> tuple:
+    """A version as something to compare: 'v0.3.10' -> (0, 3, 10, 2, 0).
+    Pre-releases sort before their release, in the order they are made:
+    1.0.0-dev < 1.0.0-rc1 (or -rc) < 1.0.0. () when it is not a version."""
+    m = re.match(r'v?(\d+(?:\.\d+)*)(?:-?([a-z]+)\.?(\d*))?', str(v).strip().lower())
+    if not m:
+        return ()
+    nums = tuple(int(x) for x in m.group(1).split('.'))
+    stage = 2 if not m.group(2) else 1 if m.group(2) == 'rc' else 0
+    return (nums + (0, 0, 0))[:max(3, len(nums))] + (stage, int(m.group(3) or 0))
 
 
 def _positive_int(v) -> Optional[int]:

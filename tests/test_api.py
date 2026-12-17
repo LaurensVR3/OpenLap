@@ -704,17 +704,39 @@ def test_export_params_carry_output_options():
 
 
 class TestUpdateCheck:
-    def test_version_comparison(self):
-        from openlap.api.common import _version_tuple
-        assert _version_tuple('v0.3.10') > _version_tuple('0.3.9')
-        assert _version_tuple('0.4.0') > _version_tuple('0.3.3-dev')
-        assert not _version_tuple('v0.3.3') > _version_tuple('0.3.3')
-
-    def test_newer_release_is_reported(self, api, monkeypatch):
+    @staticmethod
+    def _github(monkeypatch, version, releases):
+        """This app is *version*; GitHub has *releases* (newest first)."""
         import io, json, urllib.request
-        body = json.dumps({'tag_name': 'v9.0.0', 'html_url': 'https://github.com/x'}).encode()
-        monkeypatch.setattr(urllib.request, 'urlopen', lambda req, timeout: io.BytesIO(body))
-        assert api.check_for_update() == {'newer': True, 'latest': '9.0.0', 'url': 'https://github.com/x'}
+        rels = [{'tag_name': t, 'html_url': f'https://github.com/{t}'} for t in releases]
+
+        def urlopen(req, timeout):
+            if req.full_url.endswith('/latest'):      # GitHub: never a pre-release
+                body = next(r for r in rels if '-' not in r['tag_name'])
+            else:
+                body = rels
+            return io.BytesIO(json.dumps(body).encode())
+        monkeypatch.setattr(urllib.request, 'urlopen', urlopen)
+        monkeypatch.setattr('openlap._version.__version__', version)
+
+    def test_version_comparison(self):
+        from openlap.api.common import _version_key as key
+        order = ['0.3.3-dev', '0.3.3', 'v0.3.10', '0.4.1', 'v1.0.0-dev', '1.0.0-dev2',
+                 '1.0.0-rc', '1.0.0-rc1', '1.0.0-rc.2', '1.0.0', '1.0.1-dev', '1.1']
+        assert sorted(order, key=key) == order and len({key(v) for v in order}) == len(order)
+        assert key('v1.0') == key('1.0.0') and key('') == ()
+
+    @pytest.mark.parametrize('version,releases,latest,newer', [
+        ('0.4.1',      ['v1.0.0-dev', 'v0.4.1'],               '0.4.1',     False),
+        ('0.4.1',      ['v1.0.0', 'v1.0.0-rc1', 'v0.4.1'],     '1.0.0',     True),
+        ('1.0.0-dev',  ['v1.0.0-dev', 'v0.4.1'],               '1.0.0-dev', False),
+        ('1.0.0-dev',  ['v0.4.2', 'v1.0.0-rc1', 'v1.0.0-dev'], '1.0.0-rc1', True),
+        ('1.0.0-rc1',  ['v1.0.0', 'v1.0.0-rc1'],               '1.0.0',     True),
+    ])
+    def test_which_releases_are_offered(self, api, monkeypatch, version, releases, latest, newer):
+        self._github(monkeypatch, version, releases)
+        assert api.check_for_update() == {'newer': newer, 'latest': latest,
+                                          'url': f'https://github.com/v{latest}'}
 
     def test_switched_off_or_offline_is_silent(self, api, monkeypatch):
         import urllib.request

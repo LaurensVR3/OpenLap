@@ -1,7 +1,8 @@
 """
 build_app.py — Build the OpenLap desktop app, ready to zip or install.
 
-  1. the Python backend with PyInstaller (bundle/openlap-backend.spec)
+  1. the export page, then the Python backend that bundles it, with
+     PyInstaller (bundle/openlap-backend.spec)
      -> dist/openlap-backend/
   2. the Tauri app, which builds the UI and the export page first
      (tauri.conf.json beforeBuildCommand) -> <cargo target>/release/openlap(.exe)
@@ -40,6 +41,7 @@ def run(cmd: list) -> None:
 
 
 def build_backend() -> Path:
+    run(['npm', 'run', 'build:export'])       # export_page/, which the backend bundles
     run([sys.executable, '-m', 'PyInstaller', 'bundle/openlap-backend.spec', '--clean', '-y'])
     out = ROOT / 'dist' / 'openlap-backend'
     if not (out / f'openlap-backend{EXE}').is_file():

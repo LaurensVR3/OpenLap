@@ -120,4 +120,7 @@ jobs:
           files: |
             OpenLap-${{ github.ref_name }}-windows.zip
             dist\installer\OpenLap-Setup-*.exe
+          # v1.0.0-dev, v1.0.0-rc1: a pre-release, so it does not become
+          # "Latest" and the app does not offer it to users of a normal release.
+          prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true

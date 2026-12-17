@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 from openlap.api.common import (
-    _VALID_OSM_ID_RE, _dialog_start_dir, _register_known_video_path, _version_tuple,
+    _VALID_OSM_ID_RE, _dialog_start_dir, _register_known_video_path, _version_key,
 )
 
 logger = logging.getLogger(__name__)
@@ -291,27 +291,33 @@ class SystemMixin:
         return {'version': version, 'ffmpeg_path': ffmpeg_bin, 'encoders': encoders}
 
     # ── Updates ────────────────────────────────────────────────────────────────
-    RELEASES_API = 'https://api.github.com/repos/LaurensVR3/OpenLap/releases/latest'
+    RELEASES_API = 'https://api.github.com/repos/LaurensVR3/OpenLap/releases'
 
     def check_for_update(self) -> dict:
-        """{newer, latest, url} from GitHub's latest release, or {} when the
-        check is switched off, offline, or fails. One unauthenticated GET of
-        public release information; nothing about the user is sent."""
+        """{newer, latest, url} from GitHub's releases, or {} when the check
+        is switched off, offline, or fails. A pre-release (1.0.0-dev) also
+        hears of newer pre-releases; a normal release only of normal ones.
+        One unauthenticated GET of public release information; nothing about
+        the user is sent."""
         if not self._config.check_updates:
             return {}
         import json
         import urllib.request
         from openlap._version import __version__
+        pre = '-' in __version__
+        url = self.RELEASES_API + ('?per_page=20' if pre else '/latest')
         try:
-            req = urllib.request.Request(self.RELEASES_API, headers={
+            req = urllib.request.Request(url, headers={
                 'Accept': 'application/vnd.github+json', 'User-Agent': f'OpenLap/{__version__}'})
             with urllib.request.urlopen(req, timeout=5) as r:
                 rel = json.load(r)
+            if pre:
+                rel = max(rel, key=lambda x: _version_key(x.get('tag_name') or ''), default={})
         except Exception:
             logger.debug('Update check failed', exc_info=True)
             return {}
         tag = str(rel.get('tag_name') or '')
-        return {'newer': _version_tuple(tag) > _version_tuple(__version__),
+        return {'newer': _version_key(tag) > _version_key(__version__),
                 'latest': tag.lstrip('v'), 'url': rel.get('html_url') or ''}
 
     def open_url(self, url: str) -> None:

@@ -47,6 +47,18 @@ jobs:
       - name: Run pytest
         run: python -m pytest tests/ -q
 
+      # The self-test also checks the export page, a Vite build.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Build the export page
+        run: |
+          npm ci
+          npm run build:export
+
       # Imports every OpenLap module from source, catching a
       # module that no longer imports on this platform even if no test
       # exercises it. The packaged build gets the same check in release.yml.

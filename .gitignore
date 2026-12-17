@@ -20,9 +20,6 @@ node_modules/
 # Logs
 *.log
 
-# Inno Setup installer output (0.x; now dist/installer/)
-installer/Output/
-
 # Design renders kept locally for reference
 /[Ii]nspiration/
 
